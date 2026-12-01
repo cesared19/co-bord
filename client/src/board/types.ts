@@ -36,6 +36,8 @@ interface Box {
 	done?: boolean
 	/** The Jira issue created for this card, with its status as last checked. */
 	issue?: JiraIssue
+	/** The daily topic or agreement this card stands for (followed up in the Daily panel). */
+	topic?: number
 	/** Can't be moved, resized, edited or deleted until unlocked; a click still selects it. */
 	locked?: boolean
 	/** The groups it belongs to, outermost first: a click selects the outermost one, a double-click goes in. */

@@ -34,6 +34,7 @@ export async function startEnv(opts: { retroWriter?: RetroWriter } = {}): Promis
 			maxUploadBytes: 1024 * 1024,
 			notifyDelayMs: 100,
 			rulePollMs: 0,
+			topicJiraCheckMs: 0,
 		},
 		db,
 		opts,

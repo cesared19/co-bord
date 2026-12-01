@@ -7,8 +7,13 @@ import { SaveTemplateDialog, TemplatePicker } from './TemplatePicker'
 import { boardLinks, canWriteSparky, type SparkyInfo, useLinkResults } from './sparky'
 import { CoveragePanel, LinkBadges, LinkEditor, LinksPopover } from './SparkyLinks'
 import { TestCasePanel } from './TestCasePanel'
+import { DailyPanel } from './DailyPanel'
+import { TopicBadges } from './TopicBadges'
+import { byUrgency, dayLabel, isOverdue, today, topicApi, useTopics } from './topics'
+import { dailyFrame } from './templates'
 import {
 	BookOpenText,
+	CalendarCheck,
 	ChevronLeft,
 	ChevronRight,
 	Eye,
@@ -357,7 +362,16 @@ export function Canvas({
 	const [openLinks, setOpenLinks] = useState<string | null>(null)
 	/** A linked test case shown with its history, by number. */
 	const [caseHistory, setCaseHistory] = useState<number | null>(null)
-	const [panel, setPanel] = useState<'coverage' | 'retro' | 'rules' | 'comments' | 'history' | null>(null)
+	const [panel, setPanel] = useState<'coverage' | 'retro' | 'rules' | 'comments' | 'history' | 'daily' | null>(null)
+	// the daily follow-up: topics and agreements tracked outside Jira
+	const daily = useTopics(boardId, provider, !guest)
+	const topicMap = useMemo(() => new Map(daily.topics.map((t) => [t.id, t])), [daily.topics])
+	/** A topic to open in the Daily panel. */
+	const [dailyFocus, setDailyFocus] = useState<{ id: number } | null>(null)
+	const openTopic = useCallback((id: number) => {
+		setPanel('daily')
+		setDailyFocus({ id })
+	}, [])
 	const comments = useComments(boardId, provider, !guest)
 	/** A comment being written: where it goes, and where on screen it was started. */
 	const [composer, setComposer] = useState<{ elementId: string | null; x: number; y: number } | null>(null)
@@ -369,7 +383,7 @@ export function Canvas({
 	const openPanel = (which: 'coverage' | 'retro') => setPanel(which)
 	/** The generate tests dialog, for the whole board ('') or a frame. */
 	const [generating, setGenerating] = useState<string | null>(null)
-	const { jira } = useBoardEnv()
+	const { jira, members } = useBoardEnv()
 	const jiraReady = !!jira?.connected
 	/** The retrospective summary to publish with the page, when publishing from the retro panel. */
 	const [publishSummary, setPublishSummary] = useState<SummarySection[] | null>(null)
@@ -803,8 +817,90 @@ export function Canvas({
 		[size],
 	)
 
+	// ---------- daily follow-up ----------
+
+	/** Topics with a card on the board. */
+	const linkedTopics = useMemo(() => {
+		const ids = new Set<number>()
+		for (const el of elements.values()) if (el.type !== 'connector' && el.topic) ids.add(el.topic)
+		return ids
+	}, [elements])
+
+	/** The card of a topic, in the latest daily it was carried to. */
+	const showTopic = useCallback(
+		(topicId: number) => {
+			const cards = [...elementsRef.current.values()].filter((el) => el.type !== 'connector' && el.topic === topicId)
+			const latest = cards.sort((a, b) => b.z - a.z)[0]
+			if (!latest) return
+			setSelection([latest.id])
+			fit([latest.id])
+		},
+		[fit],
+	)
+
+	/**
+	 * Today's daily: a frame beside the latest one (or in free space) with yesterday / today / blockers, and the
+	 * topics and agreements still open as cards. Holding it again shows the frame already there.
+	 */
+	const startDaily = useCallback(async () => {
+		const day = today()
+		const all = elementsRef.current
+		const held = daily.dailies.find((d) => d.day === day && d.frameId && all.has(d.frameId))
+		if (held?.frameId) {
+			setSelection([held.frameId])
+			fit([held.frameId])
+			return
+		}
+		const carried = daily.topics
+			.filter((t) => t.status !== 'done')
+			.sort(byUrgency)
+			.map((t) => ({ id: t.id, kind: t.kind, title: t.title, status: t.status, ownerName: t.ownerName, dueDate: t.dueDate }))
+		const items = dailyFrame(`Daily · ${dayLabel(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`, carried)
+		const source = new Map(items.map((el) => [el.id, el]))
+		const bounds = unionBounds(items.map((el) => elementBounds(el, source)))
+		if (!bounds) return
+		// each day goes to the right of the one before, so the dailies read like a timeline
+		const previous = daily.dailies.map((d) => (d.frameId ? all.get(d.frameId) : undefined)).filter(isFrame)
+		let at: Point
+		if (previous.length) {
+			const last = previous.reduce((a, b) => (b.x + b.w > a.x + a.w ? b : a))
+			at = freeSpot({ x: last.x + last.w + 200, y: last.y, w: bounds.w, h: bounds.h })
+		} else {
+			const c = toWorld(cameraRef.current, { x: size.w / 2, y: size.h / 2 })
+			at = freeSpot({ x: c.x - bounds.w / 2, y: c.y - bounds.h / 2, w: bounds.w, h: bounds.h })
+		}
+		store.checkpoint()
+		const ids = store.clone(items, { x: Math.round(at.x - bounds.x), y: Math.round(at.y - bounds.y) }, source)
+		store.checkpoint()
+		const frameId = ids.find((id) => store.get(id)?.type === 'frame') ?? ids[0]
+		await topicApi(boardId).recordDaily(day, frameId)
+		setSelection([])
+		fit([frameId])
+	}, [daily.dailies, daily.topics, store, boardId, fit, freeSpot, size])
+
+	/** Follows up a card in the dailies: a new topic with its text, linked to the card. */
+	const trackCard = useCallback(
+		async (id: string) => {
+			const el = elementsRef.current.get(id)
+			if (!el || !hasText(el) || !el.text.trim()) return
+			const title = el.text.replace(/\s+/g, ' ').trim().slice(0, 500)
+			const { id: topicId } = await topicApi(boardId).create({ kind: 'topic', title })
+			store.checkpoint()
+			store.update([[id, { topic: topicId }]])
+			store.checkpoint()
+			openTopic(topicId)
+		},
+		[boardId, store, openTopic],
+	)
+
 	const focused = useRef<string | null>(null)
 	useEffect(() => {
+		// a daily topic, from a notification
+		if (focusId?.startsWith('topic:') && focused.current !== focusId) {
+			focused.current = focusId
+			openTopic(Number(focusId.slice(6)))
+			return
+		}
 		if (focusId?.startsWith('comment:') && focused.current !== focusId && size.w && comments.loaded) {
 			focused.current = focusId
 			const thread = comments.threads.find((t) => t.id === Number(focusId.slice(8)))
@@ -819,7 +915,7 @@ export function Canvas({
 		focused.current = focusId
 		setSelection([focusId])
 		fit([focusId])
-	}, [focusId, elements, size.w, size.h, fit, comments.loaded, comments.threads])
+	}, [focusId, elements, size.w, size.h, fit, comments.loaded, comments.threads, openTopic])
 
 	useEffect(() => {
 		const el = containerRef.current
@@ -2059,6 +2155,7 @@ export function Canvas({
 							/>
 						)}
 						<IssueBadges elements={elements} camera={camera} />
+						{!guest && <TopicBadges elements={elements} topics={topicMap} camera={camera} onOpen={openTopic} />}
 						{snapShown && <SnapOverlay shown={snapShown} camera={camera} />}
 						<CommentPins
 							threads={comments.threads}
@@ -2285,6 +2382,20 @@ export function Canvas({
 						)}
 						<button
 							type="button"
+							onClick={() => setPanel('daily')}
+							title="Daily follow-up: topics and agreements, outside Jira"
+							className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium shadow-lg hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
+						>
+							<CalendarCheck size={16} /> <span className="hidden sm:inline">Daily</span>
+							{daily.topics.some((t) => isOverdue(t)) && (
+								<span className="rounded-full bg-red-600 px-1.5 text-xs text-white tabular-nums" title="Overdue">
+									{daily.topics.filter((t) => isOverdue(t)).length}
+								</span>
+							)}
+							<span className="sr-only sm:hidden">Daily follow-up</span>
+						</button>
+						<button
+							type="button"
 							onClick={() => setPanel('history')}
 							title="Version history"
 							className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium shadow-lg hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
@@ -2341,6 +2452,23 @@ export function Canvas({
 				)}
 				{sparkyReady && caseHistory !== null && !panel && (
 					<TestCasePanel projectId={projectId} info={sparky!} testCaseNumber={caseHistory} onClose={() => setCaseHistory(null)} />
+				)}
+				{panel === 'daily' && (
+					<DailyPanel
+						boardId={boardId}
+						topics={daily.topics}
+						dailies={daily.dailies}
+						members={members}
+						userId={user.id}
+						readOnly={readOnly}
+						jiraReady={jiraReady}
+						confluenceReady={confluenceReady}
+						linked={linkedTopics}
+						focusId={dailyFocus?.id ?? null}
+						onStartDaily={startDaily}
+						onShow={showTopic}
+						onClose={() => setPanel(null)}
+					/>
 				)}
 				{panel === 'history' && <HistoryPanel boardId={boardId} readOnly={readOnly} dark={dark} onClose={() => setPanel(null)} />}
 				{panel === 'rules' && (
@@ -2574,6 +2702,9 @@ export function Canvas({
 						}
 						following={single ? follows.elements.has(single.id) : false}
 						onToggleFollow={single && single.type !== 'connector' ? () => follows.toggleElement(single.id) : undefined}
+						onTrack={!guest && single && hasText(single) && single.type !== 'text' ? () => void trackCard(single.id) : undefined}
+						trackedTopic={single && single.type !== 'connector' && single.topic ? topicMap.get(single.topic) : undefined}
+						onOpenTopic={openTopic}
 						linkEditor={
 							sparkyReady
 								? (el) => (

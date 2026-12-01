@@ -1,5 +1,7 @@
 import {
 	Bell,
+	CalendarCheck,
+	ListTodo,
 	BellRing,
 	BookOpenText,
 	CircleCheck,
@@ -31,6 +33,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { openUrl } from './media'
+import { STATUS, type Topic } from './topics'
 import type { BoardStore } from './store'
 import { ShapeIcon } from './Toolbar'
 import {
@@ -77,6 +80,11 @@ interface Props {
 	onGenerateTests?: (frameId: string) => void
 	/** Saves a frame, with what's inside, as a project template. */
 	onSaveTemplate?: (frameId: string) => void
+	/** Follows up the selected card in the dailies, as a new topic. */
+	onTrack?: () => void
+	/** The daily topic the selected card stands for, if any. */
+	trackedTopic?: Topic
+	onOpenTopic?: (topicId: number) => void
 	/** Creates a Jira issue for a card, when the project is connected to Jira. */
 	onCreateIssue?: (elementId: string) => Promise<void>
 }
@@ -105,6 +113,9 @@ export function ContextToolbar({
 	onGenerateTests,
 	onCreateIssue,
 	onSaveTemplate,
+	onTrack,
+	trackedTopic,
+	onOpenTopic,
 }: Props) {
 	const ref = useRef<HTMLDivElement>(null)
 	const [pos, setPos] = useState({ left: 0, top: 0 })
@@ -557,6 +568,29 @@ export function ContextToolbar({
 					</Popover>
 					<Divider />
 				</>
+			)}
+			{trackedTopic ? (
+				<button
+					type="button"
+					title={`Daily ${trackedTopic.kind}: ${STATUS[trackedTopic.status].label}. Open it in the Daily panel.`}
+					className={btn}
+					onClick={() => onOpenTopic?.(trackedTopic.id)}
+				>
+					<CalendarCheck size={16} style={{ color: STATUS[trackedTopic.status].color }} />
+					<span className="ml-1 text-xs">Daily</span>
+				</button>
+			) : (
+				onTrack && (
+					<button
+						type="button"
+						title="Track in the dailies: follow it up with an owner, a due date and notes"
+						className={btn}
+						onClick={onTrack}
+					>
+						<ListTodo size={16} />
+						<span className="ml-1 text-xs">Track</span>
+					</button>
+				)
 			)}
 			{onToggleFollow && (
 				<button

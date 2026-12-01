@@ -286,6 +286,60 @@ const migrations: { version: string; sql: string }[] = [
 			CREATE INDEX board_share_links_board_idx ON board_share_links (board_id);
 		`,
 	},
+	{
+		version: '0.0.10',
+		sql: `
+			-- what a team follows up in its dailies, outside Jira: topics and the agreements reached
+			CREATE TABLE topics (
+				id SERIAL PRIMARY KEY,
+				board_id UUID NOT NULL REFERENCES boards (id) ON DELETE CASCADE,
+				kind TEXT NOT NULL CHECK (kind IN ('topic', 'agreement')),
+				title TEXT NOT NULL,
+				status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'blocked', 'done')),
+				priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('high', 'medium', 'low')),
+				owner_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+				due_date DATE,
+				-- an agreement reached on a topic
+				parent_id INTEGER REFERENCES topics (id) ON DELETE SET NULL,
+				jira_key TEXT,
+				jira_url TEXT,
+				jira_status TEXT,
+				jira_category TEXT,
+				created_by INTEGER REFERENCES users (id) ON DELETE SET NULL,
+				created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+				updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+				closed_at TIMESTAMPTZ,
+				-- the due date the owner was last reminded of
+				reminded_for DATE
+			);
+			CREATE INDEX topics_board_idx ON topics (board_id);
+
+			-- what was said about a topic in each daily
+			CREATE TABLE topic_notes (
+				id SERIAL PRIMARY KEY,
+				topic_id INTEGER NOT NULL REFERENCES topics (id) ON DELETE CASCADE,
+				day DATE NOT NULL,
+				text TEXT NOT NULL,
+				user_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+				created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+				edited_at TIMESTAMPTZ
+			);
+			CREATE INDEX topic_notes_topic_idx ON topic_notes (topic_id, day);
+
+			-- the dailies held on a board, and the frame of each
+			CREATE TABLE dailies (
+				board_id UUID NOT NULL REFERENCES boards (id) ON DELETE CASCADE,
+				day DATE NOT NULL,
+				frame_id TEXT,
+				created_by INTEGER REFERENCES users (id) ON DELETE SET NULL,
+				created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+				PRIMARY KEY (board_id, day)
+			);
+
+			ALTER TABLE notifications DROP CONSTRAINT notifications_kind_check;
+			ALTER TABLE notifications ADD CONSTRAINT notifications_kind_check CHECK (kind IN ('mention', 'follow', 'rule', 'comment', 'topic'));
+		`,
+	},
 ]
 
 export async function migrate(db: Db): Promise<void> {
