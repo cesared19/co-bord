@@ -45,6 +45,8 @@ import { download, renderPng } from './exportPng'
 import { ContextToolbar } from './ContextToolbar'
 import { fitSize, keepsRatio, MEDIA_HEADER, type NewMedia, parseMediaUrl } from './media'
 import { MediaView } from './MediaView'
+import { type AgileBoard, KanbanContext, type KanbanEnv, searchJiraBoards } from './kanban'
+import { JiraIssuePanel, NewJiraIssuePanel } from './JiraIssuePanel'
 import { readMediaSize, uploadAsset } from './upload'
 import {
 	type ConnectorGeometry,
@@ -893,6 +895,56 @@ export function Canvas({
 		[boardId, store, openTopic],
 	)
 
+	// ---------- Jira boards shown as Kanban blocks ----------
+	/** An issue of a Kanban block, or a new issue for one of its columns, in the side panel. */
+	const [jiraPanel, setJiraPanel] = useState<{ elementId: string; key?: string; column?: string } | null>(null)
+	/** Daily topics by the Jira issue they follow up. */
+	const topicByIssue = useMemo(() => new Map(daily.topics.flatMap((t) => (t.jira ? [[t.jira.key, t.id] as const] : []))), [daily.topics])
+	const kanbanEnv = useMemo<KanbanEnv | null>(
+		() =>
+			guest
+				? null
+				: {
+						boardId,
+						provider,
+						canEdit: !readOnly,
+						trackedKeys: new Set(topicByIssue.keys()),
+						openIssue: (elementId, key) => {
+							setPanel(null)
+							setCaseHistory(null)
+							setJiraPanel({ elementId, key })
+						},
+						createIn: (elementId, column) => {
+							setPanel(null)
+							setCaseHistory(null)
+							setJiraPanel({ elementId, column })
+						},
+						setJql: (elementId, jql) => {
+							store.checkpoint()
+							store.update([[elementId, { jql }]])
+							store.checkpoint()
+						},
+					},
+		[guest, boardId, provider, readOnly, topicByIssue, store],
+	)
+	const jiraBoardPicker = useMemo(
+		() =>
+			jiraReady && !guest
+				? { search: (q: string) => searchJiraBoards(boardId, q), onPick: (b: AgileBoard) => insertKanbanRef.current(b) }
+				: undefined,
+		[jiraReady, guest, boardId],
+	)
+	const insertKanbanRef = useRef<(b: AgileBoard) => void>(() => {})
+	/** Adds a Jira board as a Kanban block where the person is looking. */
+	const insertKanban = useCallback(
+		(b: AgileBoard) => {
+			const c = toWorld(cameraRef.current, { x: size.w / 2, y: size.h / 2 })
+			insertMedia([{ kind: 'kanban', src: String(b.id), name: b.name, w: 960, h: 540 }], c)
+		},
+		[insertMedia, size],
+	)
+	insertKanbanRef.current = insertKanban
+
 	const focused = useRef<string | null>(null)
 	useEffect(() => {
 		// a daily topic, from a notification
@@ -921,6 +973,21 @@ export function Canvas({
 		const el = containerRef.current
 		if (!el) return
 		const onWheel = (e: WheelEvent) => {
+			// lists inside a selected block (a Kanban's columns) scroll themselves
+			if (!e.ctrlKey && !e.metaKey && e.target instanceof Element) {
+				const scroller = (from: Element | null) => from?.closest<HTMLElement>('[data-interactive] [data-scroll]') ?? null
+				for (let s = scroller(e.target); s; s = scroller(s.parentElement)) {
+					const vertical = Math.abs(e.deltaY) >= Math.abs(e.deltaX)
+					const can = vertical
+						? e.deltaY > 0
+							? s.scrollTop + s.clientHeight < s.scrollHeight - 1
+							: s.scrollTop > 0
+						: e.deltaX > 0
+							? s.scrollLeft + s.clientWidth < s.scrollWidth - 1
+							: s.scrollLeft > 0
+					if (can) return
+				}
+			}
 			e.preventDefault()
 			stopFollowRef.current()
 			const p = localPoint(e)
@@ -1926,7 +1993,9 @@ export function Canvas({
 									onEditEnd={finishEditing}
 								/>
 							) : el.type === 'media' ? (
-								<MediaView key={el.id} el={el} dark={dark} active={!d && liveSelection.length === 1 && liveSelection[0] === el.id} />
+								<KanbanContext.Provider key={el.id} value={kanbanEnv}>
+									<MediaView el={el} dark={dark} active={!d && liveSelection.length === 1 && liveSelection[0] === el.id} />
+								</KanbanContext.Provider>
 							) : el.type === 'draw' ? (
 								<DrawView key={el.id} el={el} dark={dark} />
 							) : (
@@ -2453,6 +2522,34 @@ export function Canvas({
 				{sparkyReady && caseHistory !== null && !panel && (
 					<TestCasePanel projectId={projectId} info={sparky!} testCaseNumber={caseHistory} onClose={() => setCaseHistory(null)} />
 				)}
+				{jiraPanel?.key && !panel && caseHistory === null && (
+					<JiraIssuePanel
+						key={`${jiraPanel.elementId}:${jiraPanel.key}`}
+						boardId={boardId}
+						elementId={jiraPanel.elementId}
+						issueKey={jiraPanel.key}
+						canEdit={!readOnly}
+						dark={dark}
+						trackedTopic={topicByIssue.get(jiraPanel.key) ?? null}
+						onTrack={async (issue) => {
+							const { id } = await topicApi(boardId).create({ kind: 'topic', title: issue.summary.slice(0, 500), jiraKey: issue.key })
+							await daily.reload()
+							openTopic(id)
+						}}
+						onOpenTopic={openTopic}
+						onClose={() => setJiraPanel(null)}
+					/>
+				)}
+				{jiraPanel?.column && !panel && caseHistory === null && (
+					<NewJiraIssuePanel
+						key={`${jiraPanel.elementId}:${jiraPanel.column}`}
+						boardId={boardId}
+						elementId={jiraPanel.elementId}
+						column={jiraPanel.column}
+						onCreated={(key) => setJiraPanel({ elementId: jiraPanel.elementId, key })}
+						onClose={() => setJiraPanel(null)}
+					/>
+				)}
 				{panel === 'daily' && (
 					<DailyPanel
 						boardId={boardId}
@@ -2614,6 +2711,7 @@ export function Canvas({
 									}
 								: undefined
 						}
+						jiraBoards={jiraBoardPicker}
 						facilitation={
 							<FacilitationMenu session={session.session} state={session} userName={user.displayName} onRetro={() => openPanel('retro')} />
 						}

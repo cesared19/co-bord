@@ -112,6 +112,7 @@ export function openUrl(el: MediaElement): string | null {
 		case 'vimeo':
 			return `https://vimeo.com/${id}`
 		case 'confluence':
+		case 'kanban':
 			return null
 		default:
 			return safeUrl(mediaUrl(el))
@@ -137,4 +138,4 @@ export function fitSize(w: number, h: number, max: number): { w: number; h: numb
 }
 
 export const keepsRatio = (el: { type: string; kind?: MediaKind }) =>
-	el.type === 'sticky' || (el.type === 'media' && el.kind !== 'link' && el.kind !== 'confluence')
+	el.type === 'sticky' || (el.type === 'media' && el.kind !== 'link' && el.kind !== 'confluence' && el.kind !== 'kanban')

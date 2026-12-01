@@ -110,6 +110,7 @@ export function createCollab(ctx: Ctx) {
 			return doc
 		},
 	}
+	ctx.boardSnapshot = editor.snapshot
 	rules = new RuleEngine(ctx, editor, ctx.config.notifyDelayMs ?? 3000)
 	rules.start(ctx.config.rulePollMs ?? 120_000)
 	ctx.rules = rules

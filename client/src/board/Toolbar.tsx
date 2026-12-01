@@ -118,6 +118,7 @@ interface ToolbarProps {
 	onTemplates: () => void
 	/** Search and add Confluence pages, when the project is connected. */
 	confluence?: ConfluencePicker
+	jiraBoards?: JiraBoardPicker
 	/** Timer and voting controls, shown in a popover. */
 	facilitation: ReactNode
 	/** Returns an error to show, or null when the link was added. */
@@ -138,6 +139,7 @@ export function Toolbar({
 	onTemplates,
 	facilitation,
 	confluence,
+	jiraBoards,
 }: ToolbarProps) {
 	const [shapesOpen, setShapesOpen] = useState(false)
 	const ref = useRef<HTMLDivElement>(null)
@@ -194,7 +196,7 @@ export function Toolbar({
 					<MoveUpRight size={19} />
 				</ToolButton>
 				<InkTool ink={ink} active={tool === 'draw'} onInk={onInk} onPick={() => onTool('draw')} />
-				<MediaMenu onFiles={onFiles} onLink={onLink} confluence={confluence} />
+				<MediaMenu onFiles={onFiles} onLink={onLink} confluence={confluence} jiraBoards={jiraBoards} />
 				<ToolButton label="Frame" shortcut="F" active={tool === 'frame'} onClick={() => onTool('frame')}>
 					<Frame size={19} />
 				</ToolButton>
@@ -262,6 +264,11 @@ export function ZoomControls({
 	)
 }
 
+interface JiraBoardPicker {
+	search: (q: string) => Promise<{ id: number; name: string; type: string; projectKey: string | null }[]>
+	onPick: (board: { id: number; name: string; type: string; projectKey: string | null }) => void
+}
+
 interface ConfluencePicker {
 	search: (q: string) => Promise<{ id: string; title: string }[]>
 	onPick: (page: { id: string; title: string }) => void
@@ -271,10 +278,12 @@ function MediaMenu({
 	onFiles,
 	onLink,
 	confluence,
+	jiraBoards,
 }: {
 	onFiles: (files: File[]) => void
 	onLink: (url: string) => string | null
 	confluence?: ConfluencePicker
+	jiraBoards?: JiraBoardPicker
 }) {
 	const [open, setOpen] = useState(false)
 	const [error, setError] = useState('')
@@ -354,6 +363,7 @@ function MediaMenu({
 						</p>
 					</form>
 					{confluence && <ConfluenceSearch picker={confluence} onPicked={() => setOpen(false)} />}
+					{jiraBoards && <JiraBoardSearch picker={jiraBoards} onPicked={() => setOpen(false)} />}
 				</div>
 			)}
 		</div>
@@ -590,6 +600,64 @@ function InkTool({
 					{ink.mode === 'laser' && <p className="max-w-44 text-xs text-gray-500">Point things out: everyone sees it, then it fades.</p>}
 				</div>
 			)}
+		</div>
+	)
+}
+
+/** Picks a Jira board to show as a Kanban: its active sprint, or its issues for Kanban boards. */
+function JiraBoardSearch({ picker, onPicked }: { picker: JiraBoardPicker; onPicked: () => void }) {
+	const [query, setQuery] = useState('')
+	const [boards, setBoards] = useState<Awaited<ReturnType<JiraBoardPicker['search']>> | null>(null)
+	const [error, setError] = useState('')
+	useEffect(() => {
+		let cancelled = false
+		const id = setTimeout(() => {
+			picker
+				.search(query)
+				.then((b) => {
+					if (cancelled) return
+					setBoards(b)
+					setError('')
+				})
+				.catch((e) => !cancelled && setError(e.message))
+		}, 250)
+		return () => {
+			cancelled = true
+			clearTimeout(id)
+		}
+	}, [query, picker])
+	return (
+		<div className="space-y-1.5 border-t border-gray-200 pt-3 dark:border-gray-700">
+			<label htmlFor="jira-board-search" className="block text-sm font-medium">
+				Jira board as a Kanban
+			</label>
+			<input
+				id="jira-board-search"
+				value={query}
+				onChange={(e) => setQuery(e.target.value)}
+				placeholder="Search by name"
+				autoComplete="off"
+				className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm focus:border-brand-600 focus:outline-none dark:border-gray-600 dark:bg-gray-800"
+			/>
+			{error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+			<ul className="max-h-40 overflow-auto">
+				{boards?.length === 0 && <li className="px-1 py-1 text-xs text-gray-500">No boards found.</li>}
+				{boards?.map((b) => (
+					<li key={b.id}>
+						<button
+							type="button"
+							onClick={() => {
+								picker.onPick(b)
+								onPicked()
+							}}
+							className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+						>
+							<span className="min-w-0 flex-1 truncate">{b.name}</span>
+							<span className="shrink-0 text-xs text-gray-500">{b.type === 'scrum' ? 'Active sprint' : 'Kanban'}</span>
+						</button>
+					</li>
+				))}
+			</ul>
 		</div>
 	)
 }

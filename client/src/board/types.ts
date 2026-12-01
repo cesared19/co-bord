@@ -108,12 +108,13 @@ export interface ConnectorElement {
 	groups?: string[]
 }
 
-export type MediaKind = 'image' | 'video' | 'pdf' | 'youtube' | 'drive' | 'vimeo' | 'link' | 'confluence'
+export type MediaKind = 'image' | 'video' | 'pdf' | 'youtube' | 'drive' | 'vimeo' | 'link' | 'confluence' | 'kanban'
 
 /**
  * Embedded content shown as a resizable block. Uploads keep `assetId` (served at /api/assets/:id);
  * YouTube, Drive and Vimeo keep the video id in `src`, Confluence pages their page id (read through the project's
- * connection); the other kinds keep a URL.
+ * connection), Kanban blocks the id of a Jira board (read the same way, with an optional JQL filter in `jql`); the
+ * other kinds keep a URL.
  */
 export interface MediaElement extends Box {
 	type: 'media'
@@ -123,6 +124,8 @@ export interface MediaElement extends Box {
 	name: string
 	/** YouTube start time, in seconds. */
 	start?: number
+	/** Kanban blocks: narrows the Jira board's issues. */
+	jql?: string
 }
 
 /**

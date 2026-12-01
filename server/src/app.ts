@@ -26,6 +26,7 @@ import { jiraRoutes } from './routes/jira.js'
 import { ruleRoutes } from './routes/rules.js'
 import { commentRoutes } from './routes/comments.js'
 import { topicRoutes } from './routes/topics.js'
+import { kanbanRoutes } from './routes/kanban.js'
 import { versionRoutes } from './routes/versions.js'
 import { templateRoutes } from './routes/templates.js'
 import { shareRoutes } from './routes/shares.js'
@@ -62,6 +63,7 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean;
 	ruleRoutes(app, ctx)
 	commentRoutes(app, ctx)
 	topicRoutes(app, ctx)
+	kanbanRoutes(app, ctx)
 	versionRoutes(app, ctx)
 	templateRoutes(app, ctx)
 	shareRoutes(app, ctx)
