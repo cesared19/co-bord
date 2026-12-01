@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http'
+import { remindDueTopics } from './routes/topics.js'
 import { Hocuspocus } from '@hocuspocus/server'
 import type { WebSocket } from 'ws'
 import * as Y from 'yjs'
@@ -126,7 +127,12 @@ export function createCollab(ctx: Ctx) {
 		}
 	}
 	const every = ctx.config.cleanupEveryMs ?? 0
-	const timers = every > 0 ? [setTimeout(housekeeping, 60_000), setInterval(housekeeping, every)] : []
+	// owners are reminded of what's due, checked every hour
+	const remind = () => remindDueTopics(db).catch((e) => console.error('Topic reminders failed', e))
+	const timers =
+		every > 0
+			? [setTimeout(housekeeping, 60_000), setInterval(housekeeping, every), setTimeout(remind, 90_000), setInterval(remind, 3_600_000)]
+			: []
 
 	/** Hocuspocus closes just the document and sends this reason; the app then reads the board again and reconnects. */
 	const ACCESS_CHANGED = { code: 4001, reason: 'Access changed' }

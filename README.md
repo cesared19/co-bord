@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (0.16.0)
+## Features (0.17.0)
 
 ### Boards
 
@@ -49,6 +49,19 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
    -  **User story map**: activities and their steps from left to right, and the stories for each step in a release 1 (MVP) and a release 2 area.
    -  **Priority matrix**: impact and effort in four quadrants (quick wins, big bets, fill-ins, money pits), with notes to sort.
    -  **Sequence diagram**: participants with their lifelines (each grouped with its participant), and the calls and replies between them.
+   -  **Daily SCRUM**: yesterday, today and blockers, and the topics and agreements to follow up (start each day from the **Daily** panel, below).
+
+### Daily SCRUMs and follow-up
+
+Keep one board per team for its dailies, and follow up what's discussed and agreed outside Jira.
+
+-  **Daily** (top right) opens the follow-up of the board: **topics** and **agreements**, each with an owner (a member of the project), a due date, a status (open, in progress, blocked, done), a priority and **notes by daily**, so any discussion can be revisited day by day. An agreement can belong to the topic it was reached on. Filter by open, overdue, mine or done.
+-  **Start today's daily** adds a frame for the day to the right of the previous one: yesterday, today, blockers, and the topics and agreements still open as cards, most urgent first. Clicking it again goes to today's frame.
+-  Each card that stands for a topic shows its status, owner and due date above it (red when overdue); a click opens it in the panel. Select any sticky note or shape and click **Track** to follow it up as a topic.
+-  Owners are notified when they're assigned something and when it's due. The **Daily** button shows how many are overdue.
+-  **Publish minutes** (with Confluence connected) publishes a daily as a page: what was discussed with that day's notes, the agreements with owner, due date and status, and what's still open. Publishing the same day again updates the page.
+-  **Create Jira issue** (with Jira connected) turns a topic or agreement into a Jira issue with its notes; it's marked done when the issue is.
+-  Editors change topics and agreements; viewers read them.
 
 ### Timer and voting
 
@@ -149,6 +162,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 5. ~~Links to SparkyTC (test cases, suites and plans with their latest results, per-project token) and test coverage~~ (0.4.0); ~~Confluence pages embedded as blocks, and boards published to Confluence~~ (0.5.0)
 6. ~~Automations: guided retrospectives and notifications~~ (0.6.0); ~~card rules and generating SparkyTC test cases from a flow~~ (0.7.0)
 7. ~~Alignment guides, grid, rotation, resizing several elements and a minimap~~ (0.9.0); ~~comments, version history and synced videos and PDF pages~~ (0.10.0); ~~following and presenting, find and PDF export~~ (0.11.0); ~~groups, locking, drawing and more templates~~ (0.13.0)
+8. ~~Daily SCRUMs with topics and agreements followed up outside Jira~~ (0.17.0); a Jira Kanban board on the board, editable (next)
 
 ## Running it
 

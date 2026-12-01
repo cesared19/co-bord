@@ -357,6 +357,92 @@ function sequenceDiagram(): BoardElement[] {
 	return out
 }
 
+/** A topic or agreement carried into a daily: its card shows the title and stands for it. */
+export interface CarriedItem {
+	id: number
+	kind: 'topic' | 'agreement'
+	title: string
+	status: string
+	ownerName: string | null
+	dueDate: string | null
+}
+
+const CARRY_COLOR: Record<string, string> = { blocked: '#fecdd3', in_progress: '#fed7aa', open: '#fef08a' }
+
+/**
+ * The frame of one daily: what each person did yesterday and does today, blockers, and below, the topics and
+ * agreements still open, carried from earlier dailies as cards linked to them.
+ */
+export function dailyFrame(title: string, carried: CarriedItem[]): BoardElement[] {
+	const pad = 48
+	const colW = 560
+	const gap = 32
+	const width = pad * 2 + colW * 3 + gap * 2
+	const top = 170
+	const rowH = 400
+	const noteW = 200
+	const noteH = 130
+	const perRow = 4
+	const half = (width - pad * 2 - gap) / 2
+	const topics = carried.filter((c) => c.kind === 'topic')
+	const agreements = carried.filter((c) => c.kind === 'agreement')
+	const rows = Math.max(1, Math.ceil(topics.length / perRow), Math.ceil(agreements.length / perRow))
+	const followH = Math.max(rowH, 100 + rows * (noteH + 30) + 24)
+	const followY = top + rowH + 48
+	const height = followY + followH + pad
+	const out: BoardElement[] = [
+		frame(0, 0, width, height, title),
+		text(pad, 36, width - pad * 2, title, { fontSize: 36, bold: true }),
+		text(
+			pad,
+			92,
+			width - pad * 2,
+			'One sticky note per update. Topics and agreements still open come from earlier dailies: add notes and change them in the Daily panel. Select a note and click Track to follow it up too.',
+			{ textColor: MUTED },
+		),
+	]
+	const columns: [string, string, string][] = [
+		['Yesterday', 'What each person finished', '#eff6ff'],
+		['Today', 'What each person works on', '#f0fdf4'],
+		['Blockers', 'What gets in the way, and who can help', '#fef2f2'],
+	]
+	columns.forEach(([name, prompt, tint], i) => {
+		const x = pad + i * (colW + gap)
+		out.push(frame(x, top, colW, rowH, name, tint))
+		out.push(text(x + 20, top + 16, colW - 40, prompt, { textColor: MUTED }))
+		out.push(sticky(x + 20, top + 60, '', i === 2 ? '#fecdd3' : '#fef08a', noteW, noteH))
+	})
+	const followUp = (x: number, name: string, prompt: string, items: CarriedItem[], tint: string) => {
+		out.push(frame(x, followY, half, followH, name, tint))
+		out.push(text(x + 20, followY + 16, half - 40, prompt, { textColor: MUTED }))
+		items.forEach((item, i) => {
+			const nx = x + 20 + (i % perRow) * (noteW + 12)
+			// room above each card for its badge
+			const ny = followY + 84 + Math.floor(i / perRow) * (noteH + 30)
+			const meta = [item.ownerName, item.dueDate ? `due ${item.dueDate}` : null].filter(Boolean).join(' · ')
+			out.push({
+				...sticky(nx, ny, meta ? `${item.title}\n${meta}` : item.title, CARRY_COLOR[item.status] ?? '#fef08a', noteW, noteH),
+				topic: item.id,
+			})
+		})
+	}
+	followUp(
+		pad,
+		'Topics to revisit',
+		topics.length ? 'Still open from earlier dailies.' : 'Nothing open: new topics go here.',
+		topics,
+		'#f5f3ff',
+	)
+	followUp(
+		pad + half + gap,
+		'Agreements to follow up',
+		agreements.length ? 'Who does what, by when.' : 'No open agreements.',
+		agreements,
+		'#fff7ed',
+	)
+	return out
+}
+
 export const TEMPLATES: Template[] = [
 	{
 		id: 'retro-ssc',
@@ -403,6 +489,13 @@ export const TEMPLATES: Template[] = [
 		name: 'Design document',
 		description: 'Context, goals, proposal, alternatives, risks and a decision log, with room for diagrams and review comments.',
 		build: designDocument,
+	},
+	{
+		id: 'daily-scrum',
+		name: 'Daily SCRUM',
+		description:
+			'Yesterday, today, blockers, and the topics and agreements to follow up. Start each day from the Daily panel to bring what is still open.',
+		build: () => dailyFrame('Daily SCRUM', []),
 	},
 	{
 		id: 'story-map',

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { atLeast, boardAccess, requireProjectRole } from '../access.js'
-import { confluenceConfig, confluenceRequest, excerpt, siteUrl, xml } from '../confluence.js'
+import { type ConfluenceConfig, confluenceConfig, confluenceRequest, excerpt, siteUrl, xml } from '../confluence.js'
+import type { Db } from '../db.js'
 import { type Ctx, requireAdmin, requireUser } from '../context.js'
 import { badRequest, forbidden, HttpError, notFound } from '../errors.js'
 import { asBody, intParam, isUuid, str } from '../validate.js'
@@ -139,6 +140,78 @@ function parseCoverage(value: unknown): Coverage | null {
 	}
 }
 
+const pageUrl = (site: string, page: V2Page) =>
+	page._links?.webui ? `${page._links.base ?? `${site}/wiki`}${page._links.webui}` : `${site}/wiki/pages/${page.id}`
+
+/**
+ * Creates a Confluence page, or updates the one published before for the same board and key (a frame id, '' for
+ * the whole board, daily:<day> for a daily's minutes) when `update` and it still exists.
+ */
+export async function publishPage(
+	db: Db,
+	config: ConfluenceConfig,
+	o: { boardId: string; key: string; title: string; value: string; update: boolean },
+): Promise<V2Page & { url: string; updated: boolean }> {
+	const { title, value } = o
+	// the page published before, if it still exists
+	let existing: V2Page | null = null
+	if (o.update) {
+		const { rows } = await db.query<{ page_id: string }>(
+			'SELECT page_id FROM confluence_publications WHERE board_id = $1 AND frame_id = $2',
+			[o.boardId, o.key],
+		)
+		if (rows[0])
+			existing = await confluenceRequest<V2Page>(config, `/api/v2/pages/${rows[0].page_id}`).catch((e) => {
+				if (e instanceof HttpError && e.statusCode === 404) return null
+				throw e
+			})
+	}
+
+	let page: V2Page
+	try {
+		page = existing
+			? await confluenceRequest<V2Page>(config, `/api/v2/pages/${existing.id}`, {
+					method: 'PUT',
+					json: {
+						id: existing.id,
+						status: 'current',
+						title,
+						body: { representation: 'storage', value },
+						version: { number: (existing.version?.number ?? 1) + 1, message: 'Published from co-bord' },
+					},
+				})
+			: await confluenceRequest<V2Page>(config, '/api/v2/pages', {
+					method: 'POST',
+					json: {
+						spaceId: config.spaceId,
+						status: 'current',
+						title,
+						...(config.parentId ? { parentId: config.parentId } : {}),
+						body: { representation: 'storage', value },
+					},
+				})
+	} catch (e) {
+		if (e instanceof HttpError && /title/i.test(e.message) && /exist/i.test(e.message))
+			throw new HttpError(409, `A page titled "${title}" already exists in the space. Choose another title.`)
+		throw e
+	}
+
+	return { ...page, url: pageUrl(config.url, page), updated: !!existing }
+}
+
+/** Remembers where a board or a frame was published, to update that page next time. */
+export async function recordPublication(
+	db: Db,
+	o: { boardId: string; key: string; page: V2Page & { url: string }; title: string; userId: number; site: string },
+) {
+	await db.query(
+		`INSERT INTO confluence_publications (board_id, frame_id, page_id, page_url, title, published_by) VALUES ($1, $2, $3, $4, $5, $6)
+		ON CONFLICT (board_id, frame_id) DO UPDATE SET page_id = EXCLUDED.page_id, page_url = EXCLUDED.page_url, title = EXCLUDED.title,
+		published_by = EXCLUDED.published_by, published_at = now()`,
+		[o.boardId, o.key, o.page.id, o.page.url, o.title, o.userId],
+	)
+}
+
 /**
  * Confluence Cloud for a project: admins connect it (site, account, API token kept encrypted, space and an
  * optional parent page); members see pages as cards on boards; editors publish boards and frames as pages.
@@ -151,9 +224,6 @@ export function confluenceRoutes(app: FastifyInstance, ctx: Ctx) {
 		if (!config) throw new HttpError(409, 'This project is not connected to Confluence')
 		return config
 	}
-
-	const pageUrl = (site: string, page: V2Page) =>
-		page._links?.webui ? `${page._links.base ?? `${site}/wiki`}${page._links.webui}` : `${site}/wiki/pages/${page.id}`
 
 	app.get<{ Params: { id: string } }>('/api/projects/:id/confluence', async (req) => {
 		const user = await requireUser(ctx, req)
@@ -339,49 +409,7 @@ export function confluenceRoutes(app: FastifyInstance, ctx: Ctx) {
 		const imageName = image ? 'co-bord.png' : null
 		const value = pageBody({ boardName: boardRows[0].name, scopeName, boardUrl, by: user.displayName, image: imageName, coverage, summary })
 
-		// the page published before, if it still exists
-		let existing: V2Page | null = null
-		if (update) {
-			const { rows } = await db.query<{ page_id: string }>(
-				'SELECT page_id FROM confluence_publications WHERE board_id = $1 AND frame_id = $2',
-				[req.params.id, frameId],
-			)
-			if (rows[0])
-				existing = await confluenceRequest<V2Page>(config, `/api/v2/pages/${rows[0].page_id}`).catch((e) => {
-					if (e instanceof HttpError && e.statusCode === 404) return null
-					throw e
-				})
-		}
-
-		let page: V2Page
-		try {
-			page = existing
-				? await confluenceRequest<V2Page>(config, `/api/v2/pages/${existing.id}`, {
-						method: 'PUT',
-						json: {
-							id: existing.id,
-							status: 'current',
-							title,
-							body: { representation: 'storage', value },
-							version: { number: (existing.version?.number ?? 1) + 1, message: 'Published from co-bord' },
-						},
-					})
-				: await confluenceRequest<V2Page>(config, '/api/v2/pages', {
-						method: 'POST',
-						json: {
-							spaceId: config.spaceId,
-							status: 'current',
-							title,
-							...(config.parentId ? { parentId: config.parentId } : {}),
-							body: { representation: 'storage', value },
-						},
-					})
-		} catch (e) {
-			if (e instanceof HttpError && /title/i.test(e.message) && /exist/i.test(e.message))
-				throw new HttpError(409, `A page titled "${title}" already exists in the space. Choose another title.`)
-			throw e
-		}
-
+		const page = await publishPage(db, config, { boardId: req.params.id, key: frameId, title, value, update })
 		if (image && imageName) {
 			const form = new FormData()
 			form.append('file', new Blob([new Uint8Array(image)], { type: 'image/png' }), imageName)
@@ -389,14 +417,8 @@ export function confluenceRoutes(app: FastifyInstance, ctx: Ctx) {
 			await confluenceRequest(config, `/rest/api/content/${page.id}/child/attachment`, { method: 'PUT', form })
 		}
 
-		const url = pageUrl(config.url, page)
-		await db.query(
-			`INSERT INTO confluence_publications (board_id, frame_id, page_id, page_url, title, published_by) VALUES ($1, $2, $3, $4, $5, $6)
-			ON CONFLICT (board_id, frame_id) DO UPDATE SET page_id = EXCLUDED.page_id, page_url = EXCLUDED.page_url, title = EXCLUDED.title,
-			published_by = EXCLUDED.published_by, published_at = now()`,
-			[req.params.id, frameId, page.id, url, title, user.id],
-		)
+		await recordPublication(db, { boardId: req.params.id, key: frameId, page, title, userId: user.id, site: config.url })
 		cache.delete(`${access.projectId}:page:${page.id}`)
-		return { pageId: page.id, url, updated: !!existing }
+		return { pageId: page.id, url: page.url, updated: page.updated }
 	})
 }

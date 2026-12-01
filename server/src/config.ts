@@ -21,6 +21,8 @@ export interface Config {
 	assetRetentionDays?: number
 	/** How often unused files are looked for (0 turns it off, as in tests). */
 	cleanupEveryMs?: number
+	/** How often the Jira status of a board's agreements is checked again, at most (5 minutes by default). */
+	topicJiraCheckMs?: number
 	/** How often an automatic version of a board being edited is saved (10 minutes; shorter in tests). */
 	versionEveryMs?: number
 }
