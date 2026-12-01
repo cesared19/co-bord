@@ -114,7 +114,7 @@ export interface TopicInput {
 }
 
 export const topicApi = (boardId: string) => ({
-	create: (input: TopicInput & { note?: string; day?: string }) =>
+	create: (input: TopicInput & { note?: string; day?: string; jiraKey?: string }) =>
 		api<{ id: number }>(`/api/boards/${boardId}/topics`, { method: 'POST', body: input }),
 	update: (id: number, input: TopicInput) => api(`/api/boards/${boardId}/topics/${id}`, { method: 'PUT', body: input }),
 	remove: (id: number) => api(`/api/boards/${boardId}/topics/${id}`, { method: 'DELETE' }),

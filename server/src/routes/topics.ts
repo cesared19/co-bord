@@ -4,7 +4,7 @@ import { confluenceConfig, xml } from '../confluence.js'
 import { type Ctx, requireUser } from '../context.js'
 import type { Db } from '../db.js'
 import { badRequest, forbidden, HttpError, notFound } from '../errors.js'
-import { createIssue, issueStatus, jiraConfig } from '../jira.js'
+import { createIssue, issueStatus, issueUrl, jiraConfig } from '../jira.js'
 import { asBody, intParam, isUuid, str } from '../validate.js'
 import { publishPage, recordPublication } from './confluence.js'
 
@@ -291,6 +291,23 @@ export function topicRoutes(app: FastifyInstance, ctx: Ctx) {
 				note,
 				a.user.id,
 			])
+		// followed up in the daily, done in Jira: an issue from a Jira board on the board
+		const jiraKey = str(body, 'jiraKey', { max: 40, optional: true })?.toUpperCase()
+		if (jiraKey) {
+			if (!/^[A-Z][A-Z0-9_]{0,30}-\d{1,9}$/.test(jiraKey)) throw badRequest('Invalid Jira issue key')
+			const config = await jiraConfig(db, secrets, a.projectId)
+			if (config) {
+				const s = await issueStatus(config, jiraKey).catch(() => null)
+				if (s)
+					await db.query('UPDATE topics SET jira_key = $2, jira_url = $3, jira_status = $4, jira_category = $5 WHERE id = $1', [
+						id,
+						s.key,
+						issueUrl(config, s.key),
+						s.status,
+						s.category,
+					])
+			}
+		}
 		await notifyOwner(req.params.id, id, ownerId, a.user.id, title, kind)
 		changed(req.params.id)
 		return { id }

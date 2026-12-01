@@ -1,5 +1,6 @@
 import {
 	BookOpen,
+	Columns3,
 	ChevronLeft,
 	ChevronRight,
 	ExternalLink,
@@ -18,6 +19,7 @@ import { loadPdf, renderPage } from './pdf'
 import type { MediaElement, MediaKind } from './types'
 import { type MediaState, useMediaState } from './mediaSync'
 import { serverNow } from './session'
+import { KanbanView } from './KanbanView'
 import { type PlaybackHandle, SyncedEmbed, SyncedVideo } from './SyncedPlayers'
 
 const icons: Record<MediaKind, typeof Film> = {
@@ -29,6 +31,7 @@ const icons: Record<MediaKind, typeof Film> = {
 	vimeo: PlaySquare,
 	link: Globe,
 	confluence: BookOpen,
+	kanban: Columns3,
 }
 
 interface Props {
@@ -83,6 +86,7 @@ export const MediaView = memo(function MediaView({ el, active, dark }: Props) {
 	}
 
 	if (el.kind === 'confluence') return <ConfluenceView el={el} frame={frame} />
+	if (el.kind === 'kanban') return <KanbanView el={el} frame={frame} active={active} dark={dark} />
 
 	const Icon = icons[el.kind]
 	const open = openUrl(el)

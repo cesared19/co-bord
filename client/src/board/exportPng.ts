@@ -1,3 +1,4 @@
+import { CATEGORY_COLOR, lastKanban } from './kanban'
 import { LINE_HEIGHT, MIN_FONT } from './ElementView'
 import {
 	arrowHead,
@@ -247,7 +248,11 @@ function drawMedia(ctx: CanvasRenderingContext2D, el: MediaElement, picture: Pic
 		ctx.font = `600 13px ${FONT}`
 		ctx.textBaseline = 'middle'
 		ctx.textAlign = 'left'
-		ctx.fillText(ellipsis(ctx, el.kind === 'confluence' ? 'Confluence' : el.name, el.w - 20), 10, header / 2)
+		ctx.fillText(
+			ellipsis(ctx, el.kind === 'confluence' ? 'Confluence' : el.kind === 'kanban' ? kanbanTitle(el) : el.name, el.w - 20),
+			10,
+			header / 2,
+		)
 	}
 	const body = { y: header, h: el.h - header }
 	if (el.kind === 'pdf' && picture) {
@@ -265,6 +270,8 @@ function drawMedia(ctx: CanvasRenderingContext2D, el: MediaElement, picture: Pic
 		ctx.fillStyle = '#6b7280'
 		ctx.font = `400 13px ${FONT}`
 		ctx.fillText('Confluence page', 12, body.y + 36)
+	} else if (el.kind === 'kanban') {
+		drawKanban(ctx, el, body, dark)
 	} else if (el.kind === 'link') {
 		ctx.fillStyle = '#c01c37'
 		ctx.font = `400 13px ${FONT}`
@@ -293,6 +300,62 @@ function drawMedia(ctx: CanvasRenderingContext2D, el: MediaElement, picture: Pic
 		}
 	}
 	ctx.restore()
+}
+
+function kanbanTitle(el: MediaElement): string {
+	const data = lastKanban.get(el.id)
+	return data ? `${data.board.name}${data.sprint ? ` · ${data.sprint.name}` : ''}` : el.name
+}
+
+/** A Kanban block as last read on this screen: its columns with their cards (key, summary and status). */
+function drawKanban(ctx: CanvasRenderingContext2D, el: MediaElement, body: { y: number; h: number }, dark: boolean) {
+	ctx.fillStyle = dark ? '#111827' : '#f7f8f9'
+	ctx.fillRect(0, body.y, el.w, body.h)
+	const data = lastKanban.get(el.id)
+	ctx.textBaseline = 'top'
+	ctx.textAlign = 'left'
+	if (!data || !data.columns.length) {
+		ctx.fillStyle = '#6b7280'
+		ctx.font = `400 13px ${FONT}`
+		ctx.fillText('Jira board', 12, body.y + 12)
+		return
+	}
+	const pad = 8
+	const colW = (el.w - pad * (data.columns.length + 1)) / data.columns.length
+	data.columns.forEach((column, i) => {
+		const x = pad + i * (colW + pad)
+		ctx.fillStyle = dark ? '#1f2937' : '#eef0f3'
+		ctx.beginPath()
+		ctx.roundRect(x, body.y + pad, colW, body.h - pad * 2, 6)
+		ctx.fill()
+		const issues = data.issues.filter((issue) => column.statuses.some((s) => s.id === issue.statusId))
+		ctx.fillStyle = dark ? '#d1d5db' : '#4b5563'
+		ctx.font = `600 11px ${FONT}`
+		ctx.fillText(ellipsis(ctx, `${column.name.toUpperCase()}  ${issues.length}`, colW - 16), x + 8, body.y + pad + 8)
+		let y = body.y + pad + 28
+		for (const issue of issues) {
+			if (y + 48 > body.y + body.h - pad) break
+			ctx.fillStyle = dark ? '#111827' : '#ffffff'
+			ctx.beginPath()
+			ctx.roundRect(x + 6, y, colW - 12, 44, 5)
+			ctx.fill()
+			ctx.fillStyle = dark ? '#e5e7eb' : '#1f2937'
+			ctx.font = `400 12px ${FONT}`
+			ctx.fillText(ellipsis(ctx, issue.summary, colW - 28), x + 14, y + 7)
+			ctx.fillStyle = dark ? '#579dff' : '#0c66e4'
+			ctx.font = `600 11px ${FONT}`
+			ctx.fillText(issue.key, x + 14, y + 25)
+			const cat = CATEGORY_COLOR[issue.category] ?? CATEGORY_COLOR.new
+			ctx.font = `500 10px ${FONT}`
+			const label = ellipsis(ctx, issue.status, colW / 2)
+			const w = ctx.measureText(label).width + 8
+			ctx.fillStyle = dark ? cat.darkBg : cat.bg
+			ctx.fillRect(x + colW - 14 - w, y + 24, w, 14)
+			ctx.fillStyle = dark ? cat.darkFg : cat.fg
+			ctx.fillText(label, x + colW - 10 - w, y + 26)
+			y += 50
+		}
+	})
 }
 
 function ellipsis(ctx: CanvasRenderingContext2D, text: string, width: number): string {

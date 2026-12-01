@@ -29,6 +29,8 @@ export interface Ctx {
 	restoreBoard?: (boardId: string, version: import('yjs').Doc, userId: number) => Promise<void>
 	/** Set by the collaboration server: closes the boards opened with a share link that was revoked. */
 	onShareRevoked?: (linkId: number) => void
+	/** Set by the collaboration server: the board's document, live or as saved, to read its elements. */
+	boardSnapshot?: (boardId: string) => Promise<import('yjs').Doc | null>
 	/** Set by the collaboration server: card rules. */
 	rules?: RuleEngine
 }

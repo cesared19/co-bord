@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (0.17.0)
+## Features (0.18.0)
 
 ### Boards
 
@@ -62,6 +62,17 @@ Keep one board per team for its dailies, and follow up what's discussed and agre
 -  **Publish minutes** (with Confluence connected) publishes a daily as a page: what was discussed with that day's notes, the agreements with owner, due date and status, and what's still open. Publishing the same day again updates the page.
 -  **Create Jira issue** (with Jira connected) turns a topic or agreement into a Jira issue with its notes; it's marked done when the issue is.
 -  Editors change topics and agreements; viewers read them.
+
+### Jira Kanban
+
+With Jira connected, put the team's Jira board next to its dailies and work it from there.
+
+-  In **Images, videos and PDFs**, pick a Jira board under **Jira board as a Kanban**. The block shows the board's columns with the issues of its **active sprint** (scrum boards) or its issues (Kanban boards, without those done more than two weeks ago). Each card shows the key, summary, type, priority, status and assignee. The **filter** button narrows it with JQL (like `assignee = currentUser()`).
+-  Select the block, then **drag a card to another column**: co-bord applies the Jira transition that leads there. When several do (a column with two statuses), you choose one; when Jira has none from where the issue is, the card goes back and says why.
+-  **Click a card** to open the issue: change its status with any transition Jira offers, its **assignee**, read its description and latest comments, and **comment**. **+** on a column **creates an issue** there, in the board's project (and in the active sprint).
+-  **Track in the daily** follows the issue up as a daily topic, with its Jira status; the card shows that it's tracked.
+-  Changes are made with the project's Jira account, so each one also leaves a comment in Jira saying who made it in co-bord, with a link back to the board. Everyone looking at the board sees the change at once; changes made in Jira show up within a minute.
+-  Editors change issues; viewers see the board and open issues. Guests with a share link don't see it.
 
 ### Timer and voting
 
@@ -162,7 +173,7 @@ Keep one board per team for its dailies, and follow up what's discussed and agre
 5. ~~Links to SparkyTC (test cases, suites and plans with their latest results, per-project token) and test coverage~~ (0.4.0); ~~Confluence pages embedded as blocks, and boards published to Confluence~~ (0.5.0)
 6. ~~Automations: guided retrospectives and notifications~~ (0.6.0); ~~card rules and generating SparkyTC test cases from a flow~~ (0.7.0)
 7. ~~Alignment guides, grid, rotation, resizing several elements and a minimap~~ (0.9.0); ~~comments, version history and synced videos and PDF pages~~ (0.10.0); ~~following and presenting, find and PDF export~~ (0.11.0); ~~groups, locking, drawing and more templates~~ (0.13.0)
-8. ~~Daily SCRUMs with topics and agreements followed up outside Jira~~ (0.17.0); a Jira Kanban board on the board, editable (next)
+8. ~~Daily SCRUMs with topics and agreements followed up outside Jira~~ (0.17.0); ~~a Jira Kanban board on the board, editable~~ (0.18.0)
 
 ## Running it
 
