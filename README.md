@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (0.20.0)
+## Features (0.21.0)
 
 ### Boards
 
@@ -156,6 +156,13 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 -  **Sign-in protection**: after 5 failed sign-ins within 15 minutes for a username, or from an address, sign-ins for it wait 15 minutes. **Users** shows who is locked, and admins can unlock them.
 -  Elements with uploaded files pasted into another project's board bring a copy of the files, so everyone in that project sees them.
 
+### Reliability
+
+-  **Connection lost**: the header says co-bord is reconnecting and whether changes made meanwhile aren't saved yet; they're sent when the connection is back. Closing the tab before that asks first.
+-  **Saving**: if the database refuses a save (it restarted, the disk is full), the board is kept and saved again every 15 seconds, even after everyone has left it; opening it meanwhile shows the changes. `/api/health` says whether the database answers and how many boards are waiting to be saved.
+-  **Damaged boards**: an element this version can't draw (written by a newer or broken co-bord) is left out, and kept, instead of leaving the board blank; anything else that fails while drawing shows a message with **Reload**.
+-  **Big boards** open quickly: thousands of notes open in about a second, and text that's too small to read isn't fitted until you zoom in.
+
 ### Keyboard shortcuts
 
 | Keys | Action |
@@ -194,6 +201,7 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 8. ~~Daily SCRUMs with topics and agreements followed up outside Jira~~ (0.17.0); ~~a Jira Kanban board on the board, editable~~ (0.18.0)
 9. ~~Board audio played together, Spotify embeds, and Photoshop and Illustrator files with a preview~~ (0.19.0)
 10. ~~Tables and mind maps~~ (0.20.0)
+11. ~~Reliability and speed: reconnecting, saves that survive database outages, damaged boards, big boards~~ (0.21.0)
 
 ## Running it
 
@@ -210,6 +218,8 @@ docker compose up -d --build
 ```
 
 co-bord is served on port 3200 (`APP_PORT`). Open it and create the admin account.
+
+Docker checks co-bord's health every 30 seconds (`/api/health`, which also asks the database), and gives it 30 seconds to save the open boards when it stops.
 
 | Variable | Meaning |
 | --- | --- |

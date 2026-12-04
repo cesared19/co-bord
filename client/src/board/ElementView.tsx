@@ -25,14 +25,16 @@ interface BoxProps {
 	onEditEnd: () => void
 	/** Mind map nodes: Tab adds a child, Enter a sibling (Shift Enter is a new line). */
 	onMindKey?: (id: string, key: 'tab' | 'enter') => void
+	/** Zoomed far out: text too small to read isn't fitted to its box (measuring thousands of notes is slow). */
+	far?: boolean
 }
 
-export const BoxView = memo(function BoxView({ el, dark, editing, onText, onEditEnd, onMindKey }: BoxProps) {
+export const BoxView = memo(function BoxView({ el, dark, editing, onText, onEditEnd, onMindKey, far }: BoxProps) {
 	const inset = textInsets(el)
 	const color = resolveTextColor(el, dark)
 	const justify = el.align === 'left' ? 'flex-start' : el.align === 'right' ? 'flex-end' : 'center'
 	// notes and shapes shrink their text to fit, whole words on a line, like other whiteboards
-	const fitted = useFittedFontSize(el, editing)
+	const fitted = useFittedFontSize(el, editing, !!far)
 	const textStyle: React.CSSProperties = {
 		fontFamily: FONT,
 		fontSize: fitted.size,
@@ -128,6 +130,9 @@ export const BoxView = memo(function BoxView({ el, dark, editing, onText, onEdit
 	)
 })
 
+/** Font sizes already worked out, by type, shape, size, font size, weight and text. */
+const fitted = new Map<string, { size: number; breakWords: boolean }>()
+
 /** The smallest text notes and shapes shrink to. */
 export const MIN_FONT = 7
 
@@ -135,17 +140,24 @@ export const MIN_FONT = 7
  * The font size at which a note's or shape's text fits its box, with whole words on each line: its own size
  * when it fits, smaller when it doesn't (down to MIN_FONT, where long words break). Text elements grow instead.
  */
-function useFittedFontSize(el: TextBox, editing: boolean) {
+function useFittedFontSize(el: TextBox, editing: boolean, far: boolean) {
 	const boxRef = useRef<HTMLDivElement>(null)
 	const textRef = useRef<HTMLDivElement>(null)
-	const [fit, setFit] = useState<{ size: number; breakWords: boolean }>({ size: el.fontSize, breakWords: false })
-	const shrinks = el.type !== 'text' && !editing
 	const shape = el.type === 'shape' ? el.shape : ''
+	const key = `${el.type}:${shape}:${el.w}:${el.h}:${el.fontSize}:${el.bold}:${el.text}`
+	const [fit, setFit] = useState<{ size: number; breakWords: boolean }>(() => fitted.get(key) ?? { size: el.fontSize, breakWords: false })
+	const shrinks = el.type !== 'text' && !editing
 	useLayoutEffect(() => {
 		const box = boxRef.current
 		const text = textRef.current
 		if (!shrinks || !box || !text) {
 			setFit({ size: el.fontSize, breakWords: false })
+			return
+		}
+		// measured before (the same text in the same box), or too far out to read: no measuring
+		const known = fitted.get(key)
+		if (known || far) {
+			if (known) setFit((f) => (f.size === known.size && f.breakWords === known.breakWords ? f : known))
 			return
 		}
 		const saved = { size: text.style.fontSize, wrap: text.style.overflowWrap, max: text.style.maxHeight }
@@ -173,8 +185,10 @@ function useFittedFontSize(el: TextBox, editing: boolean) {
 		text.style.fontSize = saved.size
 		text.style.overflowWrap = saved.wrap
 		text.style.maxHeight = saved.max
+		if (fitted.size > 5000) fitted.clear()
+		fitted.set(key, result)
 		setFit((f) => (f.size === result.size && f.breakWords === result.breakWords ? f : result))
-	}, [shrinks, el.text, el.w, el.h, el.fontSize, el.bold, el.type, shape])
+	}, [shrinks, key, far, el.fontSize])
 	return { size: shrinks ? fit.size : el.fontSize, breakWords: shrinks && fit.breakWords, boxRef, textRef }
 }
 

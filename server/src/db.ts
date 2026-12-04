@@ -3,7 +3,11 @@ import pg from 'pg'
 export type Db = pg.Pool
 
 export function createDb(databaseUrl: string): Db {
-	return new pg.Pool({ connectionString: databaseUrl, max: 10 })
+	// a query that hangs (a lock, a lost connection) gives up instead of holding a connection forever
+	const pool = new pg.Pool({ connectionString: databaseUrl, max: 10, statement_timeout: 30_000, connectionTimeoutMillis: 10_000 })
+	// an idle connection that breaks (the database restarted) is replaced; without this it would stop the server
+	pool.on('error', (e) => console.error('Database connection lost', e.message))
+	return pool
 }
 
 /**

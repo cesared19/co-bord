@@ -2,6 +2,9 @@ import { buildApp } from './app.js'
 import { loadConfig } from './config.js'
 import { createDb, migrate } from './db.js'
 
+// a failure in background work (a rule, a reminder) is logged; it doesn't stop the boards everyone is using
+process.on('unhandledRejection', (e) => console.error('Unhandled rejection', e))
+
 const config = loadConfig()
 const db = createDb(config.databaseUrl)
 await migrate(db)

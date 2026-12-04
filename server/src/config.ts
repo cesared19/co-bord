@@ -25,6 +25,8 @@ export interface Config {
 	topicJiraCheckMs?: number
 	/** How often an automatic version of a board being edited is saved (10 minutes; shorter in tests). */
 	versionEveryMs?: number
+	/** How often boards whose save failed are saved again (tests make it short). */
+	saveRetryMs?: number
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

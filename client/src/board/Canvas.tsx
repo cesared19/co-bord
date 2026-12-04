@@ -169,6 +169,8 @@ function handleCursor(h: Handle, rotation: number) {
 	return ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize'][Math.round(a / 45) % 4]
 }
 const CLIPBOARD_PREFIX = 'co-bord/elements:'
+/** Below this zoom, text is too small to read: notes and shapes don't fit theirs to their box. */
+const FAR_ZOOM = 0.3
 
 type Drag =
 	| { kind: 'pan'; startScreen: Point; startCam: Camera }
@@ -2214,7 +2216,9 @@ export function Canvas({
 						(el.kind === 'video' || el.kind === 'youtube' || el.kind === 'vimeo' || el.kind === 'drive' || el.kind === 'spotify')) ||
 					intersects(cullRect, roughBounds(el)),
 			)
-		: sorted
+		: // the board's size comes right after the first render: drawing everything before it (unculled, at 100%) made
+			// big boards measure the text of every note
+			[]
 
 	let connectPreview: ConnectorGeometry | null = null
 	if (d?.kind === 'connect') {
@@ -2345,6 +2349,7 @@ export function Canvas({
 									onText={onText}
 									onEditEnd={finishEditing}
 									onMindKey={el.type === 'shape' && el.mind ? onMindKey : undefined}
+									far={camera.zoom < FAR_ZOOM}
 								/>
 							),
 						)}

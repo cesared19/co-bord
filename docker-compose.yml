@@ -33,6 +33,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # healthy when co-bord and its database answer
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:8080/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    # time to save the open boards when stopping
+    stop_grace_period: 30s
     restart: unless-stopped
 
 volumes:

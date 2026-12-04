@@ -81,7 +81,19 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean;
 	})
 
 	// `now` lets clients line up their clock with the server's for the shared timer
-	app.get('/api/health', async () => ({ ok: true, now: Date.now() }))
+	// it also says whether the database answers, for Docker's health check
+	app.get('/api/health', async (_req, reply) => {
+		const database = await Promise.race([
+			db.query('SELECT 1').then(
+				() => true,
+				() => false,
+			),
+			new Promise<boolean>((r) => setTimeout(() => r(false), 3000)),
+		])
+		const unsaved = collab.unsavedBoards().length
+		if (!database) reply.status(503)
+		return { ok: database, now: Date.now(), database, ...(unsaved ? { unsavedBoards: unsaved } : {}) }
+	})
 
 	// The built client, with every non-API path falling back to index.html.
 	const clientDir = config.clientDir ? resolve(config.clientDir) : null
