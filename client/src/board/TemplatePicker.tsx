@@ -5,7 +5,9 @@ import { api } from '../lib/api'
 import { renderPng } from './exportPng'
 import type { ElementMap } from './geometry'
 import { csvToElements, importCoBordFile, MAX_ROWS, parseCsv, templateElements } from './importExport'
-import { TEMPLATES } from './templates'
+import { TEMPLATE_ROLES, type TemplateRole, TEMPLATES } from './templates'
+
+const ROLE_KEY = 'co-bord:template-role'
 import type { BoardElement } from './types'
 
 interface ProjectTemplate {
@@ -43,6 +45,23 @@ export function TemplatePicker({
 	onClose: () => void
 }) {
 	const [tab, setTab] = useState<Tab>('co-bord')
+	// the kind of work people do on their boards, remembered on this device
+	const [role, setRole] = useState<TemplateRole | 'all'>(() => {
+		try {
+			const saved = localStorage.getItem(ROLE_KEY)
+			return TEMPLATE_ROLES.some((r) => r.id === saved) ? (saved as TemplateRole) : 'all'
+		} catch {
+			return 'all'
+		}
+	})
+	const pickRole = (next: TemplateRole | 'all') => {
+		setRole(next)
+		try {
+			localStorage.setItem(ROLE_KEY, next)
+		} catch {
+			/* not remembered */
+		}
+	}
 	const [templates, setTemplates] = useState<ProjectTemplate[] | null>(null)
 	const [error, setError] = useState('')
 	const [busy, setBusy] = useState('')
@@ -99,7 +118,7 @@ export function TemplatePicker({
 		'w-full rounded-lg border border-gray-200 px-3 py-2.5 text-left hover:border-brand-500 hover:bg-brand-50 dark:border-gray-700 dark:hover:bg-brand-900/20'
 
 	return (
-		<Modal title="Add to the board" onClose={onClose}>
+		<Modal title="Add to the board" onClose={onClose} wide>
 			<div role="tablist" className="mb-3 flex gap-1">
 				{tabButton('co-bord', 'Templates')}
 				{tabButton('project', `Project${templates?.length ? ` (${templates.length})` : ''}`)}
@@ -107,16 +126,46 @@ export function TemplatePicker({
 			</div>
 			<p className="mb-3 text-sm text-gray-600 dark:text-gray-400">It's added next to what is on the board.</p>
 			{tab === 'co-bord' && (
-				<ul className="space-y-2">
-					{TEMPLATES.map((t) => (
-						<li key={t.id}>
-							<button type="button" onClick={() => void insert(async () => t.build())} className={card}>
-								<span className="block text-sm font-medium">{t.name}</span>
-								<span className="block text-xs text-gray-600 dark:text-gray-400">{t.description}</span>
+				<div>
+					<div role="radiogroup" aria-label="Templates for" className="mb-3 flex flex-wrap gap-1.5">
+						{[{ id: 'all' as const, label: 'All' }, ...TEMPLATE_ROLES].map((r) => (
+							<button
+								key={r.id}
+								type="button"
+								role="radio"
+								aria-checked={role === r.id}
+								onClick={() => pickRole(r.id)}
+								className={`rounded-full border px-3 py-1 text-xs font-medium ${
+									role === r.id
+										? 'border-brand-600 bg-brand-600 text-white'
+										: 'border-gray-300 text-gray-700 hover:border-brand-500 dark:border-gray-600 dark:text-gray-200'
+								}`}
+							>
+								{r.label}
 							</button>
-						</li>
-					))}
-				</ul>
+						))}
+					</div>
+					<div className="space-y-4">
+						{TEMPLATE_ROLES.filter((r) => role === 'all' || r.id === role).map((r) => (
+							<section key={r.id} aria-labelledby={`templates-${r.id}`}>
+								<h3 id={`templates-${r.id}`} className="text-sm font-semibold">
+									{r.label}
+								</h3>
+								<p className="mb-2 text-xs text-gray-500">{r.description}</p>
+								<ul className="grid gap-2 sm:grid-cols-2">
+									{TEMPLATES.filter((t) => t.roles.includes(r.id)).map((t) => (
+										<li key={t.id}>
+											<button type="button" onClick={() => void insert(async () => t.build())} className={`${card} h-full`}>
+												<span className="block text-sm font-medium">{t.name}</span>
+												<span className="block text-xs text-gray-600 dark:text-gray-400">{t.description}</span>
+											</button>
+										</li>
+									))}
+								</ul>
+							</section>
+						))}
+					</div>
+				</div>
 			)}
 			{tab === 'project' && (
 				<div className="space-y-3">

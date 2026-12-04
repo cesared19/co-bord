@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (0.21.0)
+## Features (1.0.0)
 
 ### Boards
 
@@ -58,22 +58,21 @@ From **Table or mind map** in the toolbar:
 ### Frames and templates
 
 -  **Frames** (F, or drag with the Frame tool) are titled areas: moving a frame by its title moves everything inside it, nested frames included. Select several elements and click **Frame** to put them in one. Frames have light tints, can be renamed (Enter), and each one downloads as its own PNG. **Frames** next to the zoom controls lists them and jumps to one.
--  **Templates** add a ready-made layout next to what is on the board:
-   -  Retrospectives: **Start, Stop, Continue**, **Mad, Sad, Glad** and **4Ls**, each with a column per topic and an action items area.
-   -  **Workflow**: a connected flowchart with a start, steps, a decision and an end.
-   -  **Design document**: context, goals, non-goals, proposal with a diagram area, alternatives, risks and a decision log, plus a column for review comments.
-   -  **User story map**: activities and their steps from left to right, and the stories for each step in a release 1 (MVP) and a release 2 area.
-   -  **Priority matrix**: impact and effort in four quadrants (quick wins, big bets, fill-ins, money pits), with notes to sort.
-   -  **Sequence diagram**: participants with their lifelines (each grouped with its participant), and the calls and replies between them.
-   -  **Daily SCRUM**: yesterday, today and blockers, and the topics and agreements to follow up (start each day from the **Daily** panel, below).
+-  **Templates** add a ready-made layout next to what is on the board, in sections by who uses them (pick one at the top; the choice is remembered on each device). Some appear in more than one section.
+   -  **Product managers**: the three retrospectives (**Start, Stop, Continue**, **Mad, Sad, Glad**, **4Ls**), **Daily SCRUM**, **User story map**, **Priority matrix**, **Roadmap: Now, Next, Later**, **Project kickoff**, **Brainstorm mind map**, **Customer journey map**, **Meeting agenda and notes** and **RACI matrix**.
+   -  **Testers**: **Test plan**, **Exploratory testing session**, **Bug triage**, **Incident postmortem**, **Workflow** (to generate test cases from it) and the retrospectives.
+   -  **Developers**: **Design document**, **Sequence diagram**, **Architecture overview**, **Workflow**, **Bug triage**, **Incident postmortem**, **Daily SCRUM** and the retrospectives.
+   -  **Marketing**: **Campaign plan**, **Content calendar** (a table by week and channel), **Customer journey map** (a table of stages), **Brainstorm mind map** and **Priority matrix**.
+   -  **Admins**: **Meeting agenda and notes**, **Process map** (swimlanes), **RACI matrix**, **Onboarding checklist** (a table), **Project kickoff** and **Workflow**.
 
 ### Daily SCRUMs and follow-up
 
 Keep one board per team for its dailies, and follow up what's discussed and agreed outside Jira.
 
 -  **Daily** (top right) opens the follow-up of the board: **topics** and **agreements**, each with an owner (a member of the project), a due date, a status (open, in progress, blocked, done), a priority and **notes by daily**, so any discussion can be revisited day by day. An agreement can belong to the topic it was reached on. Filter by open, overdue, mine or done.
--  **Start today's daily** adds a frame for the day to the right of the previous one: yesterday, today, blockers, and the topics and agreements still open as cards, most urgent first. Clicking it again goes to today's frame.
--  Each card that stands for a topic shows its status, owner and due date above it (red when overdue); a click opens it in the panel. Select any sticky note or shape and click **Track** to follow it up as a topic.
+-  **Start today's daily** adds a frame for the day to the right of the previous one, made from it: everything in the previous daily is copied with its sizes and places (notes, blockers, the Jira board, your own additions), titled for today. The notes in **Today** move to **Yesterday**, in the same places, and **Today** starts empty. The topics and agreements still open are made again as cards from the Daily panel, most urgent first and as big as the cards were; their frames grow when they don't fit. The first daily (or one after a frame called "Daily…" made by hand or imported) starts from the template. Clicking it again goes to today's frame.
+-  Each card that stands for a topic or agreement has a border in the color of its status (blue open, amber in progress, red blocked or overdue, green done) and a bubble of that color in its corner: hovering it shows the topic's kind, owner and due date, and a click opens it in the panel (on touch screens, the first tap shows it). Select any sticky note or shape and click **Track** to follow it up as a topic.
+-  **Drop a note into Topics to revisit or Agreements to follow up** in a daily to follow it up as a topic or an agreement (a card that already was one changes kind).
 -  Owners are notified when they're assigned something and when it's due. The **Daily** button shows how many are overdue.
 -  **Publish minutes** (with Confluence connected) publishes a daily as a page: what was discussed with that day's notes, the agreements with owner, due date and status, and what's still open. Publishing the same day again updates the page.
 -  **Create Jira issue** (with Jira connected) turns a topic or agreement into a Jira issue with its notes; it's marked done when the issue is.
@@ -202,6 +201,7 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 9. ~~Board audio played together, Spotify embeds, and Photoshop and Illustrator files with a preview~~ (0.19.0)
 10. ~~Tables and mind maps~~ (0.20.0)
 11. ~~Reliability and speed: reconnecting, saves that survive database outages, damaged boards, big boards~~ (0.21.0)
+12. ~~Dailies copied from the day before, topic badges, and templates by role~~ (1.0.0)
 
 ## Running it
 

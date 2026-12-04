@@ -9,8 +9,8 @@ import { CoveragePanel, LinkBadges, LinkEditor, LinksPopover } from './SparkyLin
 import { TestCasePanel } from './TestCasePanel'
 import { DailyPanel } from './DailyPanel'
 import { TopicBadges } from './TopicBadges'
-import { byUrgency, dayLabel, isOverdue, today, topicApi, useTopics } from './topics'
-import { dailyFrame } from './templates'
+import { byUrgency, dailyDropKind, dayLabel, isOverdue, today, topicApi, useTopics } from './topics'
+import { dailyFrame, nextDaily } from './templates'
 import {
 	BookOpenText,
 	CalendarCheck,
@@ -1085,12 +1085,34 @@ export function Canvas({
 			.filter((t) => t.status !== 'done')
 			.sort(byUrgency)
 			.map((t) => ({ id: t.id, kind: t.kind, title: t.title, status: t.status, ownerName: t.ownerName, dueDate: t.dueDate }))
-		const items = dailyFrame(`Daily · ${dayLabel(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`, carried)
-		const source = new Map(items.map((el) => [el.id, el]))
-		const bounds = unionBounds(items.map((el) => elementBounds(el, source)))
-		if (!bounds) return
+		const title = `Daily · ${dayLabel(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`
 		// each day goes to the right of the one before, so the dailies read like a timeline
 		const previous = daily.dailies.map((d) => (d.frameId ? all.get(d.frameId) : undefined)).filter(isFrame)
+		// the one to copy: the latest daily started here, or else the right-most frame called "Daily…" (made by hand
+		// or imported from another board)
+		const latest =
+			[...daily.dailies]
+				.sort((a, b) => b.day.localeCompare(a.day))
+				.map((d) => (d.frameId ? all.get(d.frameId) : undefined))
+				.find(isFrame) ??
+			[...all.values()]
+				.filter(isFrame)
+				.filter((f) => /^daily\b/i.test(f.title.trim()))
+				.sort((a, b) => b.x + b.w - (a.x + a.w))[0]
+		const items = latest
+			? nextDaily(
+					latest,
+					withFrameContents([latest.id], all)
+						.map((id) => all.get(id))
+						.filter((el): el is BoardElement => !!el),
+					title,
+					carried,
+				)
+			: dailyFrame(title, carried)
+		const source = new Map([...all, ...items.map((el) => [el.id, el] as const)])
+		const bounds = unionBounds(items.map((el) => elementBounds(el, source)))
+		if (!bounds) return
+		if (latest && !previous.includes(latest)) previous.push(latest)
 		let at: Point
 		if (previous.length) {
 			const last = previous.reduce((a, b) => (b.x + b.w > a.x + a.w ? b : a))
@@ -1102,11 +1124,53 @@ export function Canvas({
 		store.checkpoint()
 		const ids = store.clone(items, { x: Math.round(at.x - bounds.x), y: Math.round(at.y - bounds.y) }, source)
 		store.checkpoint()
-		const frameId = ids.find((id) => store.get(id)?.type === 'frame') ?? ids[0]
+		// the daily's own frame: the biggest one copied (the copies come in drawing order, sub-frames too)
+		const frameId =
+			ids
+				.map((id) => store.get(id))
+				.filter(isFrame)
+				.sort((a, b) => b.w * b.h - a.w * a.h)[0]?.id ?? ids[0]
 		await topicApi(boardId).recordDaily(day, frameId)
 		setSelection([])
 		fit([frameId])
 	}, [daily.dailies, daily.topics, store, boardId, fit, freeSpot, size])
+
+	/**
+	 * Notes dropped into a daily's "Topics to revisit" or "Agreements to follow up" become topics or agreements
+	 * (like Track), or change kind if they already were one. Only notes that came from another frame: moving a
+	 * whole daily, or a note within its frame, changes nothing.
+	 */
+	const trackDropped = useCallback(
+		async (before: BoardElement[]) => {
+			if (readOnly) return
+			const all = elementsRef.current
+			const frames = [...all.values()].filter(isFrame)
+			const dailyIds = new Set(daily.dailies.flatMap((d) => (d.frameId ? [d.frameId] : [])))
+			let changed = false
+			for (const old of before) {
+				const el = all.get(old.id)
+				if (!el || !hasText(el) || el.type === 'text' || !el.text.trim() || !isBox(old)) continue
+				const kind = dailyDropKind(el, frames, dailyIds)
+				if (!kind || dailyDropKind(old, frames, dailyIds) === kind) continue
+				const current = el.topic ? topicMap.get(el.topic) : undefined
+				try {
+					if (current) {
+						if (current.kind === kind) continue
+						await topicApi(boardId).update(current.id, { kind })
+					} else {
+						const title = el.text.replace(/\s+/g, ' ').trim().slice(0, 500)
+						const { id: topicId } = await topicApi(boardId).create({ kind, title })
+						store.update([[el.id, { topic: topicId }]])
+					}
+					changed = true
+				} catch (e) {
+					console.error('Could not follow up the note', e)
+				}
+			}
+			if (changed) await daily.reload()
+		},
+		[readOnly, daily, topicMap, boardId, store],
+	)
 
 	/** Follows up a card in the dailies: a new topic with its text, linked to the card. */
 	const trackCard = useCallback(
@@ -1632,6 +1696,7 @@ export function Canvas({
 					relayout(roots)
 				}
 				store.checkpoint()
+				if (d.moved && !guest) void trackDropped(d.originals)
 				break
 			}
 			case 'ink': {

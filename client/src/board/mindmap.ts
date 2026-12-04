@@ -64,6 +64,7 @@ export function newMindMap(at: { x: number; y: number }, text = 'Central idea'):
 /**
  * Each node's children and each node's edge, worked out once per version of the board (the element maps are
  * new on every change), so laying out or drawing a big map doesn't look through the whole board per node.
+ * A map changed in place keeps its old index: make a new map instead (see withPatches).
  */
 interface MindIndex {
 	children: Map<string, MindNode[]>
