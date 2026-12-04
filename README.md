@@ -58,14 +58,12 @@ From **Table or mind map** in the toolbar:
 ### Frames and templates
 
 -  **Frames** (F, or drag with the Frame tool) are titled areas: moving a frame by its title moves everything inside it, nested frames included. Select several elements and click **Frame** to put them in one. Frames have light tints, can be renamed (Enter), and each one downloads as its own PNG. **Frames** next to the zoom controls lists them and jumps to one.
--  **Templates** add a ready-made layout next to what is on the board:
-   -  Retrospectives: **Start, Stop, Continue**, **Mad, Sad, Glad** and **4Ls**, each with a column per topic and an action items area.
-   -  **Workflow**: a connected flowchart with a start, steps, a decision and an end.
-   -  **Design document**: context, goals, non-goals, proposal with a diagram area, alternatives, risks and a decision log, plus a column for review comments.
-   -  **User story map**: activities and their steps from left to right, and the stories for each step in a release 1 (MVP) and a release 2 area.
-   -  **Priority matrix**: impact and effort in four quadrants (quick wins, big bets, fill-ins, money pits), with notes to sort.
-   -  **Sequence diagram**: participants with their lifelines (each grouped with its participant), and the calls and replies between them.
-   -  **Daily SCRUM**: yesterday, today and blockers, and the topics and agreements to follow up (start each day from the **Daily** panel, below).
+-  **Templates** add a ready-made layout next to what is on the board, in sections by who uses them (pick one at the top; the choice is remembered on each device). Some appear in more than one section.
+   -  **Product managers**: the three retrospectives (**Start, Stop, Continue**, **Mad, Sad, Glad**, **4Ls**), **Daily SCRUM**, **User story map**, **Priority matrix**, **Roadmap: Now, Next, Later**, **Project kickoff**, **Brainstorm mind map**, **Customer journey map**, **Meeting agenda and notes** and **RACI matrix**.
+   -  **Testers**: **Test plan**, **Exploratory testing session**, **Bug triage**, **Incident postmortem**, **Workflow** (to generate test cases from it) and the retrospectives.
+   -  **Developers**: **Design document**, **Sequence diagram**, **Architecture overview**, **Workflow**, **Bug triage**, **Incident postmortem**, **Daily SCRUM** and the retrospectives.
+   -  **Marketing**: **Campaign plan**, **Content calendar** (a table by week and channel), **Customer journey map** (a table of stages), **Brainstorm mind map** and **Priority matrix**.
+   -  **Admins**: **Meeting agenda and notes**, **Process map** (swimlanes), **RACI matrix**, **Onboarding checklist** (a table), **Project kickoff** and **Workflow**.
 
 ### Daily SCRUMs and follow-up
 
