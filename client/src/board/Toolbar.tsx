@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { shapePath } from './geometry'
+import { UPLOAD_ACCEPT } from './upload'
 import type { InkSettings } from './ink'
 import { INK_COLORS, INK_WIDTHS, type InkMode, SHAPES, type ShapeKind, type Tool } from './types'
 
@@ -300,7 +301,7 @@ function MediaMenu({
 
 	return (
 		<div ref={ref} className="relative">
-			<ToolButton label="Images, videos and PDFs" active={open} onClick={() => setOpen(!open)}>
+			<ToolButton label="Images, videos, audio and files" active={open} onClick={() => setOpen(!open)}>
 				<ImagePlus size={19} />
 			</ToolButton>
 			{open && (
@@ -313,7 +314,9 @@ function MediaMenu({
 						<Upload size={18} className="shrink-0 text-brand-600" />
 						<span>
 							<span className="block font-medium">Upload files</span>
-							<span className="block text-xs text-gray-500">Images, videos or PDFs. You can also drop or paste them on the board.</span>
+							<span className="block text-xs text-gray-500">
+								Images and GIFs, videos, audio, PDFs, and Photoshop or Illustrator files. You can also drop or paste them on the board.
+							</span>
 						</span>
 					</button>
 					<input
@@ -321,7 +324,7 @@ function MediaMenu({
 						type="file"
 						multiple
 						hidden
-						accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm,video/ogg,video/quicktime,application/pdf"
+						accept={UPLOAD_ACCEPT}
 						onChange={(e) => {
 							const files = [...(e.target.files ?? [])]
 							e.target.value = ''
@@ -358,8 +361,8 @@ function MediaMenu({
 						</div>
 						{error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
 						<p className="text-xs text-gray-500">
-							YouTube, Google Drive or Vimeo, or a link to an image, a video or a PDF. Drive files play for people who can open them in
-							Google Drive.{confluence ? ' Confluence page addresses show the page.' : ''}
+							YouTube, Google Drive, Vimeo or a Spotify playlist, album or track, or a link to an image, a video, audio or a PDF. Drive
+							files play for people who can open them in Google Drive.{confluence ? ' Confluence page addresses show the page.' : ''}
 						</p>
 					</form>
 					{confluence && <ConfluenceSearch picker={confluence} onPicked={() => setOpen(false)} />}
