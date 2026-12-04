@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (0.21.0)
+## Features (1.0.0)
 
 ### Boards
 
@@ -201,6 +201,7 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 9. ~~Board audio played together, Spotify embeds, and Photoshop and Illustrator files with a preview~~ (0.19.0)
 10. ~~Tables and mind maps~~ (0.20.0)
 11. ~~Reliability and speed: reconnecting, saves that survive database outages, damaged boards, big boards~~ (0.21.0)
+12. ~~Dailies copied from the day before, topic badges, and templates by role~~ (1.0.0)
 
 ## Running it
 

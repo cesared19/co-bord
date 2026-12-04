@@ -1,6 +1,6 @@
 # co-bord
 
-Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospectivas), producto hermano de SparkyTC. La versión 0.20.0 está en `main`; 0.21.0 (robustez y rendimiento) en desarrollo. Después, el release 1.0.0.
+Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospectivas), producto hermano de SparkyTC. La versión 0.21.0 está en `main`; 1.0.0 (dailies copiados del anterior, insignias de temas, plantillas por rol) en desarrollo.
 
 **Repositorio:** https://github.com/cesared19/co-bord.
 
@@ -100,7 +100,8 @@ Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospect
 8. ~~Dailies con seguimiento de temas y acuerdos fuera de Jira~~ (0.17.0); ~~Kanban de Jira editable en el tablero~~ (0.18.0)
 9. ~~Audio del tablero sincronizado, Spotify y archivos de Photoshop e Illustrator con vista previa~~ (0.19.0)
 10. ~~Tablas y mapas mentales~~ (0.20.0)
-11. ~~Robustez y rendimiento~~ (0.21.0); después, release 1.0.0
+11. ~~Robustez y rendimiento~~ (0.21.0)
+12. ~~Daily copiado del anterior, notas que se vuelven temas al soltarlas, insignias como borde y burbuja, plantillas por rol~~ (1.0.0)
 
 ## Pendientes conocidos
 
