@@ -9,19 +9,26 @@ export function mentionsIn(el: unknown): Set<string> {
 	const found = new Set<string>()
 	if (!el || typeof el !== 'object') return found
 	const e = el as Record<string, unknown>
-	for (const field of ['text', 'label', 'title']) {
-		const value = e[field]
+	for (const value of [e.text, e.label, e.title, ...cellTexts(e)]) {
 		if (typeof value !== 'string') continue
 		for (const m of value.matchAll(MENTION)) found.add(m[2].replace(/[.]+$/, '').toLowerCase())
 	}
 	return found
 }
 
+/** The texts of a table's cells. */
+function cellTexts(e: Record<string, unknown>): string[] {
+	if (e.type !== 'table' || !e.cells || typeof e.cells !== 'object') return []
+	return Object.values(e.cells as Record<string, { text?: unknown }>)
+		.map((c) => c?.text)
+		.filter((t): t is string => typeof t === 'string')
+}
+
 /** A short line describing an element, for notifications. */
 export function describe(el: unknown): string {
 	if (!el || typeof el !== 'object') return 'An item'
 	const e = el as Record<string, unknown>
-	const text = [e.text, e.label, e.title, e.name].find((v): v is string => typeof v === 'string' && v.trim().length > 0)
+	const text = [e.text, e.label, e.title, e.name, ...cellTexts(e)].find((v): v is string => typeof v === 'string' && v.trim().length > 0)
 	if (text) {
 		const line = text.replace(/\s+/g, ' ').trim()
 		return line.length > 140 ? `${line.slice(0, 140)}…` : line
@@ -33,6 +40,8 @@ export function describe(el: unknown): string {
 		media: 'A file',
 		frame: 'A frame',
 		connector: 'A connector',
+		table: 'A table',
+		draw: 'A drawing',
 	}
 	return labels[String(e.type)] ?? 'An item'
 }

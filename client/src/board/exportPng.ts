@@ -2,6 +2,7 @@ import { CATEGORY_COLOR, lastKanban } from './kanban'
 import { LINE_HEIGHT, MIN_FONT } from './ElementView'
 import {
 	arrowHead,
+	contrastText,
 	connectorGeometry,
 	elementBounds,
 	type ElementMap,
@@ -15,10 +16,21 @@ import {
 } from './geometry'
 import { currentGuestToken, MEDIA_HEADER, mediaUrl, safeUrl } from './media'
 import { designPreview } from './design'
+import { hiddenByCollapse } from './mindmap'
+import { CELL_PAD, cellOf, lineSizes, lineStarts, TABLE_COLORS, TABLE_LINE_HEIGHT } from './table'
+
 import { formatTime } from './audio'
 import { loadPdf, renderPage } from './pdf'
 import { inkPath } from './ink'
-import { type BoardElement, type DrawElement, drawOrder, type FrameElement, type MediaElement, type TextBox } from './types'
+import {
+	type BoardElement,
+	type DrawElement,
+	drawOrder,
+	type FrameElement,
+	type MediaElement,
+	type TableElement,
+	type TextBox,
+} from './types'
 
 const FONT = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 const PADDING = 40
@@ -26,9 +38,11 @@ const MAX_SIDE = 8000
 
 /** Draws the board (or just `ids`) on a canvas and returns it as a PNG. */
 export async function renderPng(elements: ElementMap, dark: boolean, ids?: string[]): Promise<Blob | null> {
-	const list = (ids?.length ? ids.map((id) => elements.get(id)).filter((e): e is BoardElement => !!e) : [...elements.values()]).sort(
-		drawOrder,
-	)
+	// folded mind map branches aren't drawn, like on the board
+	const hidden = hiddenByCollapse(elements)
+	const list = (ids?.length ? ids.map((id) => elements.get(id)).filter((e): e is BoardElement => !!e) : [...elements.values()])
+		.filter((el) => !hidden.has(el.id))
+		.sort(drawOrder)
 	// frames keep room above for their titles
 	const bounds = unionBounds(
 		list.map((el) => {
@@ -56,13 +70,14 @@ export async function renderPng(elements: ElementMap, dark: boolean, ids?: strin
 		else if (el.type === 'media') drawMedia(ctx, el, pictures.get(el.id) ?? null, dark)
 		else if (el.type === 'frame') drawFrame(ctx, el, dark)
 		else if (el.type === 'draw') drawInk(ctx, el, dark)
+		else if (el.type === 'table') drawTable(ctx, el, dark)
 		else drawBox(ctx, el, dark)
 	}
 	return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
 }
 
 /** Moves the canvas to an element's top left corner, turned with it. */
-function place(ctx: CanvasRenderingContext2D, el: TextBox | MediaElement | DrawElement) {
+function place(ctx: CanvasRenderingContext2D, el: TextBox | MediaElement | DrawElement | TableElement) {
 	ctx.translate(el.x, el.y)
 	if (!el.rotation) return
 	ctx.translate(el.w / 2, el.h / 2)
@@ -133,6 +148,65 @@ function drawBox(ctx: CanvasRenderingContext2D, el: TextBox, dark: boolean) {
 			y += lineH
 		}
 	}
+	ctx.restore()
+}
+
+/** A table: its cells with their colors and text (cut where it doesn't fit, like on the board). */
+function drawTable(ctx: CanvasRenderingContext2D, el: TableElement, dark: boolean) {
+	const colors = TABLE_COLORS[dark ? 'dark' : 'light']
+	ctx.save()
+	place(ctx, el)
+	ctx.fillStyle = colors.bg
+	ctx.fillRect(0, 0, el.w, el.h)
+	const colSizes = lineSizes(el.cols, el.w)
+	const rowSizes = lineSizes(el.rows, el.h)
+	const colStarts = lineStarts(colSizes)
+	const rowStarts = lineStarts(rowSizes)
+	const lineHeight = el.fontSize * TABLE_LINE_HEIGHT
+	el.rows.forEach((row, r) =>
+		el.cols.forEach((col, c) => {
+			const cell = cellOf(el, row.id, col.id)
+			const header = el.header && r === 0
+			const x = colStarts[c]
+			const y = rowStarts[r]
+			const w = colSizes[c]
+			const h = rowSizes[r]
+			const fill = cell.fill ?? (header ? colors.header : null)
+			if (fill) {
+				ctx.fillStyle = fill
+				ctx.fillRect(x, y, w, h)
+			}
+			if (!cell.text) return
+			ctx.save()
+			ctx.beginPath()
+			ctx.rect(x, y, w, h)
+			ctx.clip()
+			ctx.fillStyle = cell.fill ? contrastText(cell.fill) : colors.text
+			ctx.font = `${cell.bold || header ? 700 : 400} ${el.fontSize}px ${FONT}`
+			ctx.textBaseline = 'top'
+			const align = cell.align ?? 'left'
+			ctx.textAlign = align
+			const inner = w - CELL_PAD.x * 2
+			const tx = align === 'left' ? x + CELL_PAD.x : align === 'right' ? x + w - CELL_PAD.x : x + w / 2
+			wrap(ctx, cell.text, inner).forEach((line, i) =>
+				ctx.fillText(line, tx, y + CELL_PAD.y + i * lineHeight + (lineHeight - el.fontSize) / 2),
+			)
+			ctx.restore()
+		}),
+	)
+	ctx.strokeStyle = colors.line
+	ctx.lineWidth = 1
+	ctx.beginPath()
+	for (const x of colStarts.slice(1)) {
+		ctx.moveTo(x, 0)
+		ctx.lineTo(x, el.h)
+	}
+	for (const y of rowStarts.slice(1)) {
+		ctx.moveTo(0, y)
+		ctx.lineTo(el.w, y)
+	}
+	ctx.rect(0, 0, el.w, el.h)
+	ctx.stroke()
 	ctx.restore()
 }
 

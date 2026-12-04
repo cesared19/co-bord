@@ -61,9 +61,21 @@ export interface TextStyle {
 	textColor: string
 }
 
+/** A mind map node: its map (the root's id), its parent, its place among its siblings and, under the root, its side. */
+export interface MindInfo {
+	root: string
+	parent?: string
+	order: number
+	side?: 'left' | 'right'
+	/** Its branch is folded away. */
+	collapsed?: boolean
+}
+
 export interface ShapeElement extends Box, TextStyle {
 	type: 'shape'
 	shape: ShapeKind
+	/** Part of a mind map: laid out with it. */
+	mind?: MindInfo
 	/** A hex color or 'transparent'. */
 	fill: string
 	/** A hex color, or 'auto' for the board's foreground. */
@@ -106,6 +118,8 @@ export interface ConnectorElement {
 	label: string
 	locked?: boolean
 	groups?: string[]
+	/** Joins two nodes of a mind map: the root's id. */
+	mind?: string
 }
 
 export type MediaKind =
@@ -169,10 +183,38 @@ export interface DrawElement extends Box {
 	highlighter?: boolean
 }
 
+/** A table's row or column; `size` is in proportion to the others (the table can be resized). */
+export interface TableLine {
+	id: string
+	size: number
+}
+
+export interface TableCell {
+	text: string
+	/** A hex color; the table's background without one. */
+	fill?: string
+	bold?: boolean
+	align?: Align
+}
+
+/**
+ * A table of text cells. Cells are keyed by row and column id (`row:col`), so adding or removing lines keeps
+ * them. Like every element, each change replaces the whole table.
+ */
+export interface TableElement extends Box {
+	type: 'table'
+	cols: TableLine[]
+	rows: TableLine[]
+	cells: Record<string, TableCell>
+	/** The first row is a header: bold, on a gray band. */
+	header: boolean
+	fontSize: number
+}
+
 /** Elements with text: shapes, sticky notes and text. */
 export type TextBox = ShapeElement | StickyElement | TextElement
 /** Every element with a position and a size. */
-export type BoxElement = TextBox | MediaElement | FrameElement | DrawElement
+export type BoxElement = TextBox | MediaElement | FrameElement | DrawElement | TableElement
 export type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 export type NewBox = DistributiveOmit<TextBox, 'id' | 'z' | 'x' | 'y'>
 export type BoardElement = BoxElement | ConnectorElement

@@ -11,6 +11,8 @@ import {
 	Maximize,
 	Minus,
 	MousePointer2,
+	Network,
+	Table2,
 	MoveUpRight,
 	Plus,
 	Redo2,
@@ -117,6 +119,9 @@ interface ToolbarProps {
 	onRedo: () => void
 	onFiles: (files: File[]) => void
 	onTemplates: () => void
+	/** Adds a table, or a mind map, in the middle of the view; undefined for viewers. */
+	onTable?: () => void
+	onMindMap?: () => void
 	/** Search and add Confluence pages, when the project is connected. */
 	confluence?: ConfluencePicker
 	jiraBoards?: JiraBoardPicker
@@ -138,6 +143,8 @@ export function Toolbar({
 	onFiles,
 	onLink,
 	onTemplates,
+	onTable,
+	onMindMap,
 	facilitation,
 	confluence,
 	jiraBoards,
@@ -204,6 +211,7 @@ export function Toolbar({
 				<ToolButton label="Comment" shortcut="C" active={tool === 'comment'} onClick={() => onTool('comment')}>
 					<MessageSquare size={19} />
 				</ToolButton>
+				<StructureMenu onTable={onTable} onMindMap={onMindMap} />
 				<ToolButton label="Templates" onClick={onTemplates}>
 					<LayoutTemplate size={19} />
 				</ToolButton>
@@ -367,6 +375,51 @@ function MediaMenu({
 					</form>
 					{confluence && <ConfluenceSearch picker={confluence} onPicked={() => setOpen(false)} />}
 					{jiraBoards && <JiraBoardSearch picker={jiraBoards} onPicked={() => setOpen(false)} />}
+				</div>
+			)}
+		</div>
+	)
+}
+
+/** Tables and mind maps: one button, so the toolbar still fits on phones. */
+function StructureMenu({ onTable, onMindMap }: { onTable?: () => void; onMindMap?: () => void }) {
+	const [open, setOpen] = useState(false)
+	const ref = useRef<HTMLDivElement>(null)
+	useEffect(() => {
+		if (!open) return
+		const close = (e: PointerEvent) => {
+			if (!ref.current?.contains(e.target as Node)) setOpen(false)
+		}
+		window.addEventListener('pointerdown', close)
+		return () => window.removeEventListener('pointerdown', close)
+	}, [open])
+	if (!onTable && !onMindMap) return null
+	const item = 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800'
+	const pick = (fn?: () => void) => {
+		setOpen(false)
+		fn?.()
+	}
+	return (
+		<div ref={ref} className="relative">
+			<ToolButton label="Table or mind map" active={open} onClick={() => setOpen(!open)}>
+				<Table2 size={19} />
+			</ToolButton>
+			{open && (
+				<div role="menu" className={`${panel} absolute top-0 left-12 w-56 p-1`}>
+					<button type="button" role="menuitem" className={item} onClick={() => pick(onTable)}>
+						<Table2 size={18} className="shrink-0 text-brand-600" />
+						<span>
+							<span className="block font-medium">Table</span>
+							<span className="block text-xs text-gray-500">Rows and columns of text</span>
+						</span>
+					</button>
+					<button type="button" role="menuitem" className={item} onClick={() => pick(onMindMap)}>
+						<Network size={18} className="shrink-0 -rotate-90 text-brand-600" />
+						<span>
+							<span className="block font-medium">Mind map</span>
+							<span className="block text-xs text-gray-500">Ideas branching out, laid out for you</span>
+						</span>
+					</button>
 				</div>
 			)}
 		</div>

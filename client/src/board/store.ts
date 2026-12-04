@@ -116,15 +116,33 @@ export class BoardStore {
 			const path = el.groups.map((g) => groups.get(g)).filter((g): g is string => !!g)
 			return { ...el, groups: path }
 		}
-		const copies = elements.map(regroup).map((el): BoardElement => {
-			if (isBox(el)) return { ...el, id: ids.get(el.id)!, x: el.x + offset.x, y: el.y + offset.y }
-			const g = connectorGeometry(el, source)
-			const end = (e: typeof el.from, p: Point) =>
-				e.id && ids.has(e.id)
-					? { id: ids.get(e.id), x: p.x + offset.x, y: p.y + offset.y, ...(e.side ? { side: e.side } : {}) }
-					: { x: p.x + offset.x, y: p.y + offset.y }
-			return { ...el, id: ids.get(el.id)!, from: end(el.from, g.start), to: end(el.to, g.end) }
-		})
+		// mind maps: copies point at the copied root and parent; a node copied without its root is a plain shape
+		const remind = (el: BoardElement): BoardElement => {
+			if (el.type === 'shape' && el.mind) {
+				const root = ids.get(el.mind.root)
+				const parent = el.mind.parent ? ids.get(el.mind.parent) : undefined
+				if (!root || (el.mind.parent && !parent)) return { ...el, mind: undefined }
+				return { ...el, mind: { ...el.mind, root, ...(parent ? { parent } : {}) } }
+			}
+			if (el.type === 'connector' && el.mind) {
+				const root = ids.get(el.mind)
+				if (!root) return { ...el, mind: undefined }
+				return { ...el, mind: root }
+			}
+			return el
+		}
+		const copies = elements
+			.map(regroup)
+			.map(remind)
+			.map((el): BoardElement => {
+				if (isBox(el)) return { ...el, id: ids.get(el.id)!, x: el.x + offset.x, y: el.y + offset.y }
+				const g = connectorGeometry(el, source)
+				const end = (e: typeof el.from, p: Point) =>
+					e.id && ids.has(e.id)
+						? { id: ids.get(e.id), x: p.x + offset.x, y: p.y + offset.y, ...(e.side ? { side: e.side } : {}) }
+						: { x: p.x + offset.x, y: p.y + offset.y }
+				return { ...el, id: ids.get(el.id)!, from: end(el.from, g.start), to: end(el.to, g.end) }
+			})
 		copies.sort((a, b) => a.z - b.z)
 		return this.add(copies)
 	}

@@ -30,12 +30,24 @@ import {
 	SendToBack,
 	Spline,
 	Trash2,
+	BetweenHorizontalEnd,
+	BetweenHorizontalStart,
+	BetweenVerticalEnd,
+	BetweenVerticalStart,
+	Columns3,
+	PanelTop,
+	Rows3,
+	ChevronsDownUp,
+	ChevronsUpDown,
+	CornerDownRight,
+	Plus,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { openUrl } from './media'
 import { STATUS, type Topic } from './topics'
 import type { BoardStore } from './store'
 import { ShapeIcon } from './Toolbar'
+import { type CellRef, cellOf, deleteCol, deleteRow, insertCol, insertRow, withCell } from './table'
 import {
 	type Align,
 	type BoardElement,
@@ -49,6 +61,7 @@ import {
 	PALETTE,
 	type Route,
 	SHAPES,
+	type TableElement,
 	STICKY_COLORS,
 } from './types'
 
@@ -87,6 +100,13 @@ interface Props {
 	onOpenTopic?: (topicId: number) => void
 	/** Creates a Jira issue for a card, when the project is connected to Jira. */
 	onCreateIssue?: (elementId: string) => Promise<void>
+	/** A selected mind map node: whether it's the central idea, folded, and has a branch. */
+	mind?: { root: boolean; collapsed: boolean; branches: boolean }
+	onMindAdd?: (kind: 'child' | 'sibling') => void
+	onMindToggle?: () => void
+	/** The picked cell of a selected table, and how to pick another (after adding a line). */
+	tableCell?: CellRef | null
+	onTableCell?: (cell: CellRef) => void
 }
 
 const btn =
@@ -116,6 +136,11 @@ export function ContextToolbar({
 	onTrack,
 	trackedTopic,
 	onOpenTopic,
+	tableCell,
+	onTableCell,
+	mind,
+	onMindAdd,
+	onMindToggle,
 }: Props) {
 	const ref = useRef<HTMLDivElement>(null)
 	const [pos, setPos] = useState({ left: 0, top: 0 })
@@ -152,6 +177,7 @@ export function ContextToolbar({
 	const ids = selected.map((el) => el.id)
 	const allLocked = selected.every((el) => el.locked)
 	const strokes = selected.filter((el) => el.type === 'draw')
+	const table = selected.length === 1 && selected[0].type === 'table' ? selected[0] : null
 	const lockButton = (
 		<button
 			type="button"
@@ -259,6 +285,50 @@ export function ContextToolbar({
 							</div>
 						)}
 					</Popover>
+					<Divider />
+				</>
+			)}
+			{mind && (
+				<>
+					<button type="button" title="Add an idea under it (Tab)" className={`${btn} gap-1 text-xs`} onClick={() => onMindAdd?.('child')}>
+						<CornerDownRight size={16} />
+						<span>Child</span>
+					</button>
+					{!mind.root && (
+						<button
+							type="button"
+							title="Add an idea next to it (Enter)"
+							className={`${btn} gap-1 text-xs`}
+							onClick={() => onMindAdd?.('sibling')}
+						>
+							<Plus size={16} />
+							<span>Sibling</span>
+						</button>
+					)}
+					{mind.branches && !mind.root && (
+						<button
+							type="button"
+							title={mind.collapsed ? 'Show its branch' : 'Fold its branch'}
+							aria-pressed={mind.collapsed}
+							className={`${btn} ${mind.collapsed ? on : ''}`}
+							onClick={onMindToggle}
+						>
+							{mind.collapsed ? <ChevronsDownUp size={16} className="rotate-90" /> : <ChevronsUpDown size={16} className="rotate-90" />}
+							<span className="sr-only">{mind.collapsed ? 'Show its branch' : 'Fold its branch'}</span>
+						</button>
+					)}
+					<Divider />
+				</>
+			)}
+			{table && (
+				<>
+					<TableTools
+						table={table}
+						cell={tableCell ?? null}
+						onCell={(cell) => onTableCell?.(cell)}
+						change={(value) => patch([table], value)}
+						onEditText={onEditText}
+					/>
 					<Divider />
 				</>
 			)}
@@ -646,6 +716,176 @@ export function ContextToolbar({
 				<Trash2 size={16} />
 			</button>
 		</div>
+	)
+}
+
+/**
+ * A table's rows, columns, header and the picked cell's look. Lines are added next to the picked cell (or at
+ * the end), and the new one is picked.
+ */
+function TableTools({
+	table,
+	cell,
+	onCell,
+	change,
+	onEditText,
+}: {
+	table: TableElement
+	cell: CellRef | null
+	onCell: (cell: CellRef) => void
+	change: (value: Partial<TableElement>) => void
+	onEditText: () => void
+}) {
+	const row = cell?.row ?? table.rows[table.rows.length - 1].id
+	const col = cell?.col ?? table.cols[table.cols.length - 1].id
+	const data = cell ? cellOf(table, cell.row, cell.col) : null
+	const addRow = (after: boolean) => {
+		const { id, ...value } = insertRow(table, row, after)
+		change(value)
+		onCell({ row: id, col })
+	}
+	const addCol = (after: boolean) => {
+		const { id, ...value } = insertCol(table, col, after)
+		change(value)
+		onCell({ row, col: id })
+	}
+	const menuItem =
+		'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-gray-100 disabled:opacity-40 dark:hover:bg-gray-800'
+	return (
+		<>
+			<Popover label="Rows" button={<Rows3 size={16} />}>
+				{(close) => (
+					<div className="w-44">
+						<button type="button" className={menuItem} onClick={() => (addRow(false), close())}>
+							<BetweenHorizontalStart size={15} /> Insert row above
+						</button>
+						<button type="button" className={menuItem} onClick={() => (addRow(true), close())}>
+							<BetweenHorizontalEnd size={15} /> Insert row below
+						</button>
+						<button
+							type="button"
+							className={menuItem}
+							disabled={table.rows.length <= 1}
+							onClick={() => {
+								const value = deleteRow(table, row)
+								if (value) change(value)
+								close()
+							}}
+						>
+							<Trash2 size={15} /> Delete row
+						</button>
+					</div>
+				)}
+			</Popover>
+			<Popover label="Columns" button={<Columns3 size={16} />}>
+				{(close) => (
+					<div className="w-48">
+						<button type="button" className={menuItem} onClick={() => (addCol(false), close())}>
+							<BetweenVerticalStart size={15} /> Insert column left
+						</button>
+						<button type="button" className={menuItem} onClick={() => (addCol(true), close())}>
+							<BetweenVerticalEnd size={15} /> Insert column right
+						</button>
+						<button
+							type="button"
+							className={menuItem}
+							disabled={table.cols.length <= 1}
+							onClick={() => {
+								const value = deleteCol(table, col)
+								if (value) change(value)
+								close()
+							}}
+						>
+							<Trash2 size={15} /> Delete column
+						</button>
+					</div>
+				)}
+			</Popover>
+			<button
+				type="button"
+				title="Header row"
+				aria-pressed={table.header}
+				className={`${btn} ${table.header ? on : ''}`}
+				onClick={() => change({ header: !table.header })}
+			>
+				<PanelTop size={16} />
+				<span className="sr-only">Header row</span>
+			</button>
+			<Popover
+				label="Text size"
+				button={
+					<span className="text-xs font-semibold">{FONT_SIZES.find((f) => f.value === table.fontSize)?.label ?? table.fontSize}</span>
+				}
+			>
+				{(close) => (
+					<div className="flex gap-0.5">
+						{FONT_SIZES.map((f) => (
+							<button
+								key={f.value}
+								type="button"
+								className={`${btn} text-xs font-semibold ${table.fontSize === f.value ? on : ''}`}
+								onClick={() => (change({ fontSize: f.value }), close())}
+							>
+								{f.label}
+							</button>
+						))}
+					</div>
+				)}
+			</Popover>
+			{cell && data && (
+				<>
+					<Divider />
+					<ColorPopover
+						label="Cell color"
+						value={data.fill ?? 'transparent'}
+						allowTransparent
+						onPick={(c) => change(withCell(table, cell, { fill: c === 'transparent' ? undefined : c }))}
+					/>
+					<button
+						type="button"
+						title="Bold cell"
+						aria-pressed={!!data.bold}
+						className={`${btn} ${data.bold ? on : ''}`}
+						onClick={() => change(withCell(table, cell, { bold: !data.bold || undefined }))}
+					>
+						<Bold size={16} />
+						<span className="sr-only">Bold cell</span>
+					</button>
+					<Popover
+						label="Cell alignment"
+						button={
+							data.align === 'right' ? (
+								<AlignRight size={16} />
+							) : data.align === 'center' ? (
+								<AlignCenter size={16} />
+							) : (
+								<AlignLeft size={16} />
+							)
+						}
+					>
+						{(close) => (
+							<div className="flex gap-0.5">
+								{(['left', 'center', 'right'] as Align[]).map((a) => (
+									<button
+										key={a}
+										type="button"
+										title={a}
+										className={`${btn} ${(data.align ?? 'left') === a ? on : ''}`}
+										onClick={() => (change(withCell(table, cell, { align: a === 'left' ? undefined : a })), close())}
+									>
+										{a === 'left' ? <AlignLeft size={16} /> : a === 'right' ? <AlignRight size={16} /> : <AlignCenter size={16} />}
+									</button>
+								))}
+							</div>
+						)}
+					</Popover>
+					<button type="button" title="Edit cell (Enter)" className={btn} onClick={onEditText}>
+						<PenLine size={16} />
+						<span className="sr-only">Edit cell</span>
+					</button>
+				</>
+			)}
+		</>
 	)
 }
 

@@ -32,6 +32,22 @@ import { HistoryPanel } from './HistoryPanel'
 import { MediaSync } from './mediaSync'
 import { AudioSync } from './audio'
 import { BoardMediaProvider, NowPlaying } from './AudioPlayer'
+import { TableView } from './TableView'
+import { type CellRef, growRow, insertRow, moveCell, newTable, nextCell, withCell } from './table'
+import {
+	children as mindChildren,
+	descendants,
+	hiddenByCollapse,
+	isMindNode,
+	layoutMindMap,
+	newChild,
+	newMindMap,
+	reparent,
+	rootsOf,
+	withBranches,
+	withPatches,
+} from './mindmap'
+import { MindToggles } from './MindToggles'
 import { framesInOrder } from './pdfExport'
 import { type Match, SearchBar } from './Search'
 import { GenerateTestsDialog } from './GenerateTestsDialog'
@@ -108,6 +124,7 @@ import {
 	type Point,
 	type Rect,
 	type ShapeKind,
+	type TableElement,
 	type TextBox,
 	type Tool,
 } from './types'
@@ -289,6 +306,10 @@ export function Canvas({
 	elementsRef.current = elements
 	const selectionRef = useRef(selection)
 	selectionRef.current = selection
+	/** The picked cell of the selected table: arrows move it, Enter or typing edits it. */
+	const [tableCell, setTableCell] = useState<({ id: string } & CellRef) | null>(null)
+	const tableCellRef = useRef(tableCell)
+	tableCellRef.current = tableCell
 
 	const rerender = () => setTick((t) => t + 1)
 
@@ -333,6 +354,18 @@ export function Canvas({
 		if (liveSelection.length !== selection.length) setSelection(liveSelection)
 		if (editing && !elements.has(editing)) setEditing(null)
 	}, [liveSelection, selection.length, editing, elements])
+	// a picked cell belongs to the selected table, and to a row and column that still exist
+	useEffect(() => {
+		if (!tableCell) return
+		const t = elements.get(tableCell.id)
+		const kept =
+			t?.type === 'table' &&
+			liveSelection.length === 1 &&
+			liveSelection[0] === t.id &&
+			t.rows.some((r) => r.id === tableCell.row) &&
+			t.cols.some((c) => c.id === tableCell.col)
+		if (!kept) setTableCell(null)
+	}, [tableCell, elements, liveSelection])
 
 	useEffect(() => {
 		provider.setAwarenessField('selection', liveSelection)
@@ -341,7 +374,11 @@ export function Canvas({
 		provider.setAwarenessField('editing', editing)
 	}, [provider, editing])
 
-	const sorted = useMemo(() => [...elements.values()].sort(drawOrder), [elements])
+	/** Mind map branches folded away: not drawn, found or selected. */
+	const hidden = useMemo(() => hiddenByCollapse(elements), [elements])
+	const hiddenRef = useRef(hidden)
+	hiddenRef.current = hidden
+	const sorted = useMemo(() => [...elements.values()].filter((el) => !hidden.has(el.id)).sort(drawOrder), [elements, hidden])
 	const frames = useMemo(
 		() =>
 			sorted
@@ -451,10 +488,109 @@ export function Canvas({
 		setEditing(null)
 		if (id) {
 			const el = store.get(id)
-			if (el && hasText(el) && !el.text.trim()) store.remove([id])
+			if (el && hasText(el) && !el.text.trim()) {
+				const all = store.elements()
+				store.remove(withBranches(all, [id]))
+				if (isMindNode(el) && el.mind.root !== el.id) relayout([el.mind.root])
+			}
 		}
 		store.checkpoint()
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [store])
+
+	// ---------- mind maps ----------
+
+	/** Pans the board so an element is on screen, when it isn't (a new mind map node can land outside the view). */
+	const reveal = useCallback(
+		(id: string) => {
+			const el = store.get(id)
+			if (!el || !isBox(el) || !size.w) return
+			setCamera((c) => {
+				const left = el.x * c.zoom + c.x
+				const top = el.y * c.zoom + c.y
+				const margin = 80
+				if (left >= margin && top >= margin && left + el.w * c.zoom <= size.w - margin && top + el.h * c.zoom <= size.h - margin) return c
+				return { ...c, x: size.w / 2 - (el.x + el.w / 2) * c.zoom, y: size.h / 2 - (el.y + el.h / 2) * c.zoom }
+			})
+		},
+		[store, size],
+	)
+
+	/** Lays out these maps again (after a node is added, removed, moved under another, folded or resized). */
+	const relayout = useCallback(
+		(roots: Iterable<string>, base?: ElementMap) => {
+			let all = base ?? store.elements()
+			for (const root of roots) {
+				const patches = layoutMindMap(all, root)
+				if (!patches.length) continue
+				store.update(patches)
+				all = withPatches(all, patches)
+			}
+		},
+		[store],
+	)
+
+	/** A child (Tab) or a sibling (Enter) of a mind map node, ready to type in. */
+	const addMindNode = useCallback(
+		(id: string, kind: 'child' | 'sibling') => {
+			const all = store.elements()
+			const node = all.get(id)
+			if (readOnly || !isMindNode(node)) return
+			const sibling = kind === 'sibling' && node.mind.parent
+			const parentId = sibling ? node.mind.parent! : id
+			const parent = all.get(parentId)
+			if (!isMindNode(parent)) return
+			const made = newChild(all, parentId, sibling ? id : undefined)
+			if (!made) return
+			const [child, edge] = made
+			store.checkpoint()
+			// a folded parent opens to show its new child
+			if (parent.mind.collapsed) store.update([[parentId, { mind: { ...parent.mind, collapsed: false } } as Partial<BoardElement>]])
+			store.add([edge, child])
+			relayout([node.mind.root])
+			createdText.current = child.id
+			setSelection([child.id])
+			setEditing(child.id)
+			reveal(child.id)
+		},
+		[readOnly, store, relayout, reveal],
+	)
+
+	const toggleCollapse = useCallback(
+		(id: string) => {
+			const node = store.get(id)
+			if (readOnly || !isMindNode(node)) return
+			store.checkpoint()
+			store.update([[id, { mind: { ...node.mind, collapsed: !node.mind.collapsed } } as Partial<BoardElement>]])
+			relayout([node.mind.root])
+			store.checkpoint()
+			// what's folded away can't stay selected
+			if (!node.mind.collapsed) {
+				const gone = new Set(descendants(store.elements(), id).map((d) => d.id))
+				setSelection((sel) => sel.filter((x) => !gone.has(x)))
+			}
+		},
+		[readOnly, store, relayout],
+	)
+
+	/** Tab and Enter while typing in a mind map node. */
+	const onMindKey = useCallback(
+		(id: string, key: 'tab' | 'enter') => {
+			createdText.current = null
+			setEditing(null)
+			const el = store.get(id)
+			// an empty node isn't kept: Tab or Enter on it just ends, back on its parent
+			if (el && hasText(el) && !el.text.trim() && isMindNode(el) && el.mind.parent) {
+				store.remove(withBranches(store.elements(), [id]))
+				relayout([el.mind.root])
+				store.checkpoint()
+				setSelection([el.mind.parent])
+				return
+			}
+			addMindNode(id, key === 'tab' ? 'child' : 'sibling')
+		},
+		[store, relayout, addMindNode],
+	)
 
 	const onText = useCallback(
 		(id: string, text: string, height?: number) => {
@@ -476,9 +612,55 @@ export function Canvas({
 			if (readOnly || !el || el.type === 'media' || el.type === 'draw' || el.locked) return
 			store.checkpoint()
 			setSelection([id])
+			// a table is edited a cell at a time: the picked one, or the first
+			if (el.type === 'table' && tableCellRef.current?.id !== id) setTableCell({ id, row: el.rows[0].id, col: el.cols[0].id })
 			setEditing(id)
 		},
 		[readOnly, store],
+	)
+
+	// ---------- tables ----------
+
+	const tableOf = (id: string) => {
+		const el = store.get(id)
+		return el?.type === 'table' ? el : null
+	}
+	const pickCell = useCallback((id: string, cell: CellRef) => setTableCell({ id, ...cell }), [])
+	const onCellText = useCallback(
+		(id: string, cell: CellRef, text: string, needed: number) => {
+			const el = tableOf(id)
+			if (!el) return
+			const next = { ...el, ...withCell(el, cell, { text }) }
+			store.update([[id, { ...withCell(el, cell, { text }), ...growRow(next, cell.row, needed) }]])
+		},
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[store],
+	)
+	/** Tab while typing: the next cell, adding a row after the last one. */
+	const onTableTab = useCallback(
+		(id: string, back: boolean) => {
+			const el = tableOf(id)
+			const at = tableCellRef.current
+			if (!el || !at || at.id !== id) return
+			let next = nextCell(el, at, back ? -1 : 1)
+			if (!next && !back) {
+				const row = insertRow(el, el.rows[el.rows.length - 1].id, true)
+				const { id: rowId, ...patch } = row
+				store.update([[id, patch]])
+				next = { row: rowId, col: el.cols[0].id }
+			}
+			if (next) setTableCell({ id, ...next })
+		},
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+		[store],
+	)
+	const onTableLines = useCallback(
+		(id: string, patch: Partial<TableElement>) => {
+			store.checkpoint()
+			store.update([[id, patch]])
+			store.checkpoint()
+		},
+		[store],
 	)
 
 	/** A frame; drawn around what it covers, or 800 x 560 where clicked. */
@@ -521,9 +703,13 @@ export function Canvas({
 		const unlocked = selectionRef.current.filter((id) => !all.get(id)?.locked)
 		if (!unlocked.length) return
 		store.checkpoint()
-		store.remove(unlocked)
-		setSelection(selectionRef.current.filter((id) => !unlocked.includes(id)))
-	}, [readOnly, store])
+		// mind map nodes go with their branches; what's left is laid out again
+		const gone = withBranches(all, unlocked)
+		const roots = [...rootsOf(all, gone)].filter((r) => !gone.includes(r))
+		store.remove(gone)
+		relayout(roots)
+		setSelection(selectionRef.current.filter((id) => !gone.includes(id)))
+	}, [readOnly, store, relayout])
 
 	// ---------- groups and locking ----------
 
@@ -611,6 +797,35 @@ export function Canvas({
 		}
 		return { x: rect.x, y: rect.y }
 	}, [])
+
+	/** A new mind map in the middle of the view, its central idea ready to type in. */
+	const insertMindMap = useCallback(() => {
+		if (readOnly) return
+		const at = toWorld(cameraRef.current, { x: size.w / 2, y: size.h / 2 })
+		const root = newMindMap(at, '')
+		const spot = freeSpot({ x: root.x - 300, y: root.y - 150, w: root.w + 600, h: root.h + 300 })
+		store.checkpoint()
+		const [id] = store.add([{ ...root, x: Math.round(spot.x + 300), y: Math.round(spot.y + 150) }])
+		setTool('select')
+		createdText.current = id
+		setSelection([id])
+		setEditing(id)
+		reveal(id)
+	}, [readOnly, store, size, freeSpot, reveal])
+
+	/** A new table in the middle of the view, selected. */
+	const insertTable = useCallback(() => {
+		if (readOnly) return
+		const base = newTable()
+		const at = toWorld(cameraRef.current, { x: size.w / 2, y: size.h / 2 })
+		const spot = freeSpot({ x: at.x - base.w / 2, y: at.y - base.h / 2, w: base.w, h: base.h })
+		store.checkpoint()
+		const [id] = store.add([{ ...base, x: Math.round(spot.x), y: Math.round(spot.y) }])
+		store.checkpoint()
+		setTool('select')
+		setSelection([id])
+		setTableCell({ id, row: base.rows[0].id, col: base.cols[0].id })
+	}, [readOnly, store, size, freeSpot])
 
 	/**
 	 * A copy of the selection: next to it, a little down and right; frames go beside the original, in free space,
@@ -1182,8 +1397,13 @@ export function Canvas({
 				return
 			}
 			store.checkpoint()
+			// a mind map's root moves the whole map
+			const roots = next.filter((x) => {
+				const el = all.get(x)
+				return isMindNode(el) && el.mind.root === x
+			})
 			const originals = withFrameContents(
-				next.filter((x) => !all.get(x)?.locked),
+				[...new Set([...next.filter((x) => !all.get(x)?.locked), ...roots.flatMap((r) => descendants(all, r).map((n) => n.id))])],
 				all,
 			)
 				.map((x) => all.get(x))
@@ -1330,7 +1550,7 @@ export function Canvas({
 				// frames only when the box covers them whole, so selecting inside a frame doesn't pick it; never locked ones
 				const hit = [...all.values()]
 					.filter((el) => {
-						if (el.locked) return false
+						if (el.locked || hiddenRef.current.has(el.id)) return false
 						const b = elementBounds(el, all)
 						return el.type === 'frame' ? b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h : intersects(r, b)
 					})
@@ -1390,10 +1610,28 @@ export function Canvas({
 		const zoom = cameraRef.current.zoom
 
 		switch (d.kind) {
-			case 'move':
+			case 'move': {
 				if (!d.moved && d.collapseTo) setSelection(d.collapseTo)
+				const all = elementsRef.current
+				const roots = rootsOf(
+					all,
+					d.originals.map((el) => el.id),
+				)
+				if (d.moved && roots.size) {
+					// a node dropped on another node of its map goes under it; otherwise it goes back in its place
+					const moving = new Set(d.originals.map((el) => el.id))
+					const target = document
+						.elementsFromPoint(e.clientX, e.clientY)
+						.map((n) => n.closest<HTMLElement>('[data-el]')?.dataset.el)
+						.find((x) => x && !moving.has(x))
+					const node = all.get(d.clickedId)
+					const patches = target && isMindNode(node) ? reparent(all, node.id, target, world.x) : null
+					if (patches) store.update(patches)
+					relayout(roots)
+				}
 				store.checkpoint()
 				break
+			}
 			case 'ink': {
 				addInkPoint(d.points, world, 0.5 / zoom)
 				const highlighter = ink.mode === 'highlighter'
@@ -1417,6 +1655,9 @@ export function Canvas({
 				break
 			case 'resize':
 			case 'scale':
+				relayout(rootsOf(elementsRef.current, d.kind === 'resize' ? [d.original.id] : d.originals.map((el) => el.id)))
+				store.checkpoint()
+				break
 			case 'rotate':
 			case 'endpoint':
 				store.checkpoint()
@@ -1479,6 +1720,12 @@ export function Canvas({
 				setEntered(inside)
 				setSelection(unitOf(id, inside, all))
 				return
+			}
+			// a table: the cell that was double-clicked
+			const cellKey = under.closest<HTMLElement>('[data-cell]')?.dataset.cell
+			if (el?.type === 'table' && cellKey) {
+				const [row, col] = cellKey.split(':')
+				setTableCell({ id, row, col })
 			}
 			return startEditing(id)
 		}
@@ -1592,6 +1839,51 @@ export function Canvas({
 	// ---------- keyboard and clipboard ----------
 
 	useEffect(() => {
+		/** Keys for the picked cell of a table: move, edit, clear. */
+		const tableKeys = (e: KeyboardEvent): boolean => {
+			const at = tableCellRef.current
+			const el = at && selectionRef.current.length === 1 && selectionRef.current[0] === at.id ? store.get(at.id) : null
+			if (!at || el?.type !== 'table') return false
+			const arrows: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
+			if (arrows[e.key]) {
+				e.preventDefault()
+				setTableCell({ id: at.id, ...moveCell(el, at, ...arrows[e.key]) })
+				return true
+			}
+			if (e.key === 'Tab') {
+				e.preventDefault()
+				const next = nextCell(el, at, e.shiftKey ? -1 : 1)
+				if (next) setTableCell({ id: at.id, ...next })
+				return true
+			}
+			if (e.key === 'Escape') {
+				e.preventDefault()
+				setTableCell(null)
+				return true
+			}
+			if (readOnly || el.locked) return false
+			if (e.key === 'Enter' || e.key === 'F2') {
+				e.preventDefault()
+				startEditing(at.id)
+				return true
+			}
+			if (e.key === 'Delete' || e.key === 'Backspace') {
+				e.preventDefault()
+				store.checkpoint()
+				store.update([[at.id, withCell(el, at, { text: '' })]])
+				store.checkpoint()
+				return true
+			}
+			// typing replaces the cell's text, like a spreadsheet
+			if (e.key.length === 1 && !e.altKey) {
+				e.preventDefault()
+				store.checkpoint()
+				store.update([[at.id, withCell(el, at, { text: e.key })]])
+				startEditing(at.id)
+				return true
+			}
+			return false
+		}
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (isTyping(e.target)) return
 			const mod = e.metaKey || e.ctrlKey
@@ -1657,6 +1949,15 @@ export function Canvas({
 				return
 			}
 			if (mod) return
+			// a mind map node: Tab adds a child, Enter a sibling
+			if ((e.key === 'Tab' || e.key === 'Enter') && !readOnly && selectionRef.current.length === 1) {
+				const el = store.get(selectionRef.current[0])
+				if (isMindNode(el) && !el.locked) {
+					e.preventDefault()
+					addMindNode(el.id, e.key === 'Tab' ? 'child' : 'sibling')
+					return
+				}
+			}
 			if (e.shiftKey && e.code === 'Digit1') {
 				stopFollowRef.current()
 				return fit()
@@ -1665,6 +1966,7 @@ export function Canvas({
 				stopFollowRef.current()
 				return fit(selectionRef.current)
 			}
+			if (tableKeys(e)) return
 			switch (e.key) {
 				case 'Delete':
 				case 'Backspace':
@@ -1807,6 +2109,7 @@ export function Canvas({
 			window.removeEventListener('paste', onPaste)
 		}
 	}, [
+		addMindNode,
 		boardId,
 		guest,
 		localizeAssets,
@@ -1943,7 +2246,15 @@ export function Canvas({
 
 	return (
 		<BoardMediaProvider media={mediaSync} audio={audioSync} elements={elements}>
-			<div className="relative h-full w-full overflow-hidden select-none" style={{ background: 'var(--board-bg)' }}>
+			<div
+				className="relative h-full w-full overflow-hidden select-none"
+				style={{ background: 'var(--board-bg)' }}
+				// the board never scrolls: something focused off screen (a title, a label) mustn't push it, and its bars, aside
+				onScroll={(e) => {
+					e.currentTarget.scrollTop = 0
+					e.currentTarget.scrollLeft = 0
+				}}
+			>
 				<div
 					ref={containerRef}
 					className="absolute inset-0 touch-none"
@@ -2010,10 +2321,34 @@ export function Canvas({
 								</KanbanContext.Provider>
 							) : el.type === 'draw' ? (
 								<DrawView key={el.id} el={el} dark={dark} />
+							) : el.type === 'table' ? (
+								<TableView
+									key={el.id}
+									el={el}
+									dark={dark}
+									active={!d && liveSelection.length === 1 && liveSelection[0] === el.id}
+									canEdit={!readOnly && !el.locked}
+									cell={tableCell?.id === el.id ? tableCell : null}
+									editing={editing === el.id}
+									onPick={pickCell}
+									onCellText={onCellText}
+									onTab={onTableTab}
+									onEditEnd={finishEditing}
+									onLines={onTableLines}
+								/>
 							) : (
-								<BoxView key={el.id} el={el} dark={dark} editing={editing === el.id} onText={onText} onEditEnd={finishEditing} />
+								<BoxView
+									key={el.id}
+									el={el}
+									dark={dark}
+									editing={editing === el.id}
+									onText={onText}
+									onEditEnd={finishEditing}
+									onMindKey={el.type === 'shape' && el.mind ? onMindKey : undefined}
+								/>
 							),
 						)}
+						<MindToggles elements={elements} drawn={drawn} hidden={hidden} canEdit={!readOnly} onToggle={toggleCollapse} />
 						{d?.kind === 'ink' && (
 							<svg style={{ position: 'absolute', overflow: 'visible', pointerEvents: 'none' }} width={1} height={1} aria-hidden>
 								<path
@@ -2724,6 +3059,8 @@ export function Canvas({
 							return null
 						}}
 						onTemplates={() => setShowTemplates(true)}
+						onTable={readOnly ? undefined : insertTable}
+						onMindMap={readOnly ? undefined : insertMindMap}
 						confluence={
 							confluenceReady
 								? {
@@ -2824,6 +3161,19 @@ export function Canvas({
 						onTrack={!guest && single && hasText(single) && single.type !== 'text' ? () => void trackCard(single.id) : undefined}
 						trackedTopic={single && single.type !== 'connector' && single.topic ? topicMap.get(single.topic) : undefined}
 						onOpenTopic={openTopic}
+						mind={
+							isMindNode(single)
+								? {
+										root: single.mind.root === single.id,
+										collapsed: !!single.mind.collapsed,
+										branches: mindChildren(elements, single.id).length > 0,
+									}
+								: undefined
+						}
+						onMindAdd={(kind) => single && addMindNode(single.id, kind)}
+						onMindToggle={() => single && toggleCollapse(single.id)}
+						tableCell={single?.type === 'table' && tableCell?.id === single.id ? tableCell : null}
+						onTableCell={(cell) => single && setTableCell({ id: single.id, ...cell })}
 						linkEditor={
 							sparkyReady
 								? (el) => (

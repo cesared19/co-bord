@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Thread } from './Comments'
 import type { ElementMap } from './geometry'
 import { center, elementBounds } from './geometry'
+import { hiddenByCollapse } from './mindmap'
 import type { Point } from './types'
 
 export interface Match {
@@ -15,14 +16,17 @@ export interface Match {
 
 const fields = ['text', 'label', 'title', 'name'] as const
 
-/** What on the board matches `q`: element texts, labels, frame titles, file names and comments; in reading order. */
+/** What on the board matches `q`: element texts, table cells, labels, frame titles, file names and comments; in reading order. */
 export function findMatches(q: string, elements: ElementMap, threads: Thread[], pin: (t: Thread) => Point | null): Match[] {
 	const needle = q.trim().toLowerCase()
 	if (!needle) return []
 	const out: Match[] = []
+	const hidden = hiddenByCollapse(elements)
 	for (const el of elements.values()) {
+		if (hidden.has(el.id)) continue
 		const record = el as unknown as Record<string, unknown>
-		const value = fields.map((f) => record[f]).find((v): v is string => typeof v === 'string' && v.toLowerCase().includes(needle))
+		const texts = el.type === 'table' ? Object.values(el.cells).map((c) => c.text) : fields.map((f) => record[f])
+		const value = texts.find((v): v is string => typeof v === 'string' && v.toLowerCase().includes(needle))
 		if (value) out.push({ kind: 'element', id: el.id, text: value.replace(/\s+/g, ' ').trim(), at: center(elementBounds(el, elements)) })
 	}
 	for (const t of threads) {
