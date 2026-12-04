@@ -10,7 +10,7 @@ import { TestCasePanel } from './TestCasePanel'
 import { DailyPanel } from './DailyPanel'
 import { TopicBadges } from './TopicBadges'
 import { byUrgency, dayLabel, isOverdue, today, topicApi, useTopics } from './topics'
-import { dailyFrame } from './templates'
+import { dailyFrame, nextDaily } from './templates'
 import {
 	BookOpenText,
 	CalendarCheck,
@@ -1085,12 +1085,34 @@ export function Canvas({
 			.filter((t) => t.status !== 'done')
 			.sort(byUrgency)
 			.map((t) => ({ id: t.id, kind: t.kind, title: t.title, status: t.status, ownerName: t.ownerName, dueDate: t.dueDate }))
-		const items = dailyFrame(`Daily · ${dayLabel(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`, carried)
-		const source = new Map(items.map((el) => [el.id, el]))
-		const bounds = unionBounds(items.map((el) => elementBounds(el, source)))
-		if (!bounds) return
+		const title = `Daily · ${dayLabel(day, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`
 		// each day goes to the right of the one before, so the dailies read like a timeline
 		const previous = daily.dailies.map((d) => (d.frameId ? all.get(d.frameId) : undefined)).filter(isFrame)
+		// the one to copy: the latest daily started here, or else the right-most frame called "Daily…" (made by hand
+		// or imported from another board)
+		const latest =
+			[...daily.dailies]
+				.sort((a, b) => b.day.localeCompare(a.day))
+				.map((d) => (d.frameId ? all.get(d.frameId) : undefined))
+				.find(isFrame) ??
+			[...all.values()]
+				.filter(isFrame)
+				.filter((f) => /^daily\b/i.test(f.title.trim()))
+				.sort((a, b) => b.x + b.w - (a.x + a.w))[0]
+		const items = latest
+			? nextDaily(
+					latest,
+					withFrameContents([latest.id], all)
+						.map((id) => all.get(id))
+						.filter((el): el is BoardElement => !!el),
+					title,
+					carried,
+				)
+			: dailyFrame(title, carried)
+		const source = new Map([...all, ...items.map((el) => [el.id, el] as const)])
+		const bounds = unionBounds(items.map((el) => elementBounds(el, source)))
+		if (!bounds) return
+		if (latest && !previous.includes(latest)) previous.push(latest)
 		let at: Point
 		if (previous.length) {
 			const last = previous.reduce((a, b) => (b.x + b.w > a.x + a.w ? b : a))
@@ -1102,7 +1124,12 @@ export function Canvas({
 		store.checkpoint()
 		const ids = store.clone(items, { x: Math.round(at.x - bounds.x), y: Math.round(at.y - bounds.y) }, source)
 		store.checkpoint()
-		const frameId = ids.find((id) => store.get(id)?.type === 'frame') ?? ids[0]
+		// the daily's own frame: the biggest one copied (the copies come in drawing order, sub-frames too)
+		const frameId =
+			ids
+				.map((id) => store.get(id))
+				.filter(isFrame)
+				.sort((a, b) => b.w * b.h - a.w * a.h)[0]?.id ?? ids[0]
 		await topicApi(boardId).recordDaily(day, frameId)
 		setSelection([])
 		fit([frameId])

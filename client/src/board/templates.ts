@@ -443,6 +443,122 @@ export function dailyFrame(title: string, carried: CarriedItem[]): BoardElement[
 	return out
 }
 
+const DAILY_PROMPTS = {
+	topics: ['Still open from earlier dailies.', 'Nothing open: new topics go here.'],
+	agreements: ['Who does what, by when.', 'No open agreements.'],
+}
+
+/** The card of a carried topic or agreement, with its owner and due date, linked to it. */
+function carriedCard(item: CarriedItem, x: number, y: number, w: number, h: number): StickyElement {
+	const meta = [item.ownerName, item.dueDate ? `due ${item.dueDate}` : null].filter(Boolean).join(' · ')
+	return { ...sticky(x, y, meta ? `${item.title}\n${meta}` : item.title, CARRY_COLOR[item.status] ?? '#fef08a', w, h), topic: item.id }
+}
+
+/**
+ * The next daily, made from the one before: the same frame with everything in it, its sizes and places (the
+ * Kanban, blockers, prompts), titled for today. What was in Today moves to Yesterday, keeping its layout;
+ * yesterday's Yesterday is left behind and Today starts empty. Topics and agreements are made again from the
+ * Daily panel, in their frames, as big as the cards were; those frames grow, pushing down what's below, when
+ * there are more cards than fit. Elements keep their ids: the board copies them with new ones.
+ */
+export function nextDaily(previous: FrameElement, inside: BoardElement[], title: string, carried: CarriedItem[]): BoardElement[] {
+	const frames = inside.filter((el): el is FrameElement => el.type === 'frame' && el.id !== previous.id)
+	const find = (word: string) => frames.find((f) => f.title.trim().toLowerCase().includes(word))
+	const yesterday = find('yesterday')
+	const today = find('today')
+	const topicsFrame = find('topic')
+	const agreementsFrame = find('agreement')
+	/** The smallest frame of the daily an element's middle is in. */
+	const frameOf = (el: BoardElement) => {
+		if (el.type === 'connector' || el.type === 'frame') return undefined
+		const cx = el.x + el.w / 2
+		const cy = el.y + el.h / 2
+		return frames.filter((f) => cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h).sort((a, b) => a.w * a.h - b.w * b.h)[0]
+	}
+	const isNote = (el: BoardElement) => el.type === 'sticky' || el.type === 'shape'
+	const cardSize = { topics: { w: 200, h: 130, top: 84, seen: false }, agreements: { w: 200, h: 130, top: 84, seen: false } }
+
+	const out: BoardElement[] = []
+	for (const el of inside) {
+		if (el.id === previous.id) {
+			out.push({ ...previous, title })
+			continue
+		}
+		const owner = frameOf(el)
+		if (owner && isNote(el)) {
+			if (yesterday && owner === yesterday) continue
+			if (today && owner === today) {
+				// today's notes are tomorrow's yesterday, in the same places
+				if (yesterday) out.push({ ...el, x: el.x - today.x + yesterday.x, y: el.y - today.y + yesterday.y })
+				continue
+			}
+			const kind = owner === topicsFrame ? 'topics' : owner === agreementsFrame ? 'agreements' : null
+			if (kind && el.topic) {
+				// made again below, as big as these were
+				const size = cardSize[kind]
+				if (!size.seen) Object.assign(size, { w: el.w, h: el.h, top: el.y - owner.y, seen: true })
+				else size.top = Math.min(size.top, el.y - owner.y)
+				continue
+			}
+		}
+		if (el.type === 'text' && el.text.trim() === previous.title.trim()) {
+			out.push({ ...el, text: title })
+			continue
+		}
+		if (el.type === 'text' && owner && (owner === topicsFrame || owner === agreementsFrame)) {
+			const kind = owner === topicsFrame ? 'topics' : 'agreements'
+			const items = carried.filter((c) => c.kind === (kind === 'topics' ? 'topic' : 'agreement'))
+			if (DAILY_PROMPTS[kind].includes(el.text.trim())) {
+				out.push({ ...el, text: DAILY_PROMPTS[kind][items.length ? 0 : 1] })
+				continue
+			}
+		}
+		out.push(el)
+	}
+
+	// the carried cards, in rows inside their frames; a frame grows when they don't fit
+	let grow = 0
+	let bandBottom = -Infinity
+	const resized = new Map<string, number>()
+	for (const [kind, f] of [
+		['topics', topicsFrame],
+		['agreements', agreementsFrame],
+	] as const) {
+		if (!f) continue
+		const items = carried.filter((c) => c.kind === (kind === 'topics' ? 'topic' : 'agreement'))
+		const { w, h, top } = cardSize[kind]
+		const gapX = 12
+		const gapY = 30
+		const perRow = Math.max(1, Math.floor((f.w - 40 + gapX) / (w + gapX)))
+		items.forEach((item, i) =>
+			out.push(
+				carriedCard(
+					item,
+					Math.round(f.x + 20 + (i % perRow) * (w + gapX)),
+					Math.round(f.y + top + Math.floor(i / perRow) * (h + gapY)),
+					w,
+					h,
+				),
+			),
+		)
+		const rows = Math.ceil(items.length / perRow)
+		const needed = rows ? top + rows * (h + gapY) - gapY + 24 : 0
+		if (needed > f.h) {
+			resized.set(f.id, needed)
+			grow = Math.max(grow, needed - f.h)
+		}
+		bandBottom = Math.max(bandBottom, f.y + f.h)
+	}
+	if (!grow) return out
+	// what's below the topics and agreements moves down by as much as they grew, and the daily gets taller
+	return out.map((el) => {
+		if (resized.has(el.id)) return { ...el, h: resized.get(el.id)! } as BoardElement
+		if (el.id === previous.id) return { ...el, h: (el as FrameElement).h + grow } as BoardElement
+		if (el.type !== 'connector' && el.y >= bandBottom - 1) return { ...el, y: el.y + grow } as BoardElement
+		return el
+	})
+}
+
 export const TEMPLATES: Template[] = [
 	{
 		id: 'retro-ssc',
