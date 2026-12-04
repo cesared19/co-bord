@@ -9,7 +9,7 @@ import { CoveragePanel, LinkBadges, LinkEditor, LinksPopover } from './SparkyLin
 import { TestCasePanel } from './TestCasePanel'
 import { DailyPanel } from './DailyPanel'
 import { TopicBadges } from './TopicBadges'
-import { byUrgency, dayLabel, isOverdue, today, topicApi, useTopics } from './topics'
+import { byUrgency, dailyDropKind, dayLabel, isOverdue, today, topicApi, useTopics } from './topics'
 import { dailyFrame, nextDaily } from './templates'
 import {
 	BookOpenText,
@@ -1135,6 +1135,43 @@ export function Canvas({
 		fit([frameId])
 	}, [daily.dailies, daily.topics, store, boardId, fit, freeSpot, size])
 
+	/**
+	 * Notes dropped into a daily's "Topics to revisit" or "Agreements to follow up" become topics or agreements
+	 * (like Track), or change kind if they already were one. Only notes that came from another frame: moving a
+	 * whole daily, or a note within its frame, changes nothing.
+	 */
+	const trackDropped = useCallback(
+		async (before: BoardElement[]) => {
+			if (readOnly) return
+			const all = elementsRef.current
+			const frames = [...all.values()].filter(isFrame)
+			const dailyIds = new Set(daily.dailies.flatMap((d) => (d.frameId ? [d.frameId] : [])))
+			let changed = false
+			for (const old of before) {
+				const el = all.get(old.id)
+				if (!el || !hasText(el) || el.type === 'text' || !el.text.trim() || !isBox(old)) continue
+				const kind = dailyDropKind(el, frames, dailyIds)
+				if (!kind || dailyDropKind(old, frames, dailyIds) === kind) continue
+				const current = el.topic ? topicMap.get(el.topic) : undefined
+				try {
+					if (current) {
+						if (current.kind === kind) continue
+						await topicApi(boardId).update(current.id, { kind })
+					} else {
+						const title = el.text.replace(/\s+/g, ' ').trim().slice(0, 500)
+						const { id: topicId } = await topicApi(boardId).create({ kind, title })
+						store.update([[el.id, { topic: topicId }]])
+					}
+					changed = true
+				} catch (e) {
+					console.error('Could not follow up the note', e)
+				}
+			}
+			if (changed) await daily.reload()
+		},
+		[readOnly, daily, topicMap, boardId, store],
+	)
+
 	/** Follows up a card in the dailies: a new topic with its text, linked to the card. */
 	const trackCard = useCallback(
 		async (id: string) => {
@@ -1659,6 +1696,7 @@ export function Canvas({
 					relayout(roots)
 				}
 				store.checkpoint()
+				if (d.moved && !guest) void trackDropped(d.originals)
 				break
 			}
 			case 'ink': {

@@ -128,3 +128,28 @@ export const topicApi = (boardId: string) => ({
 	publish: (day: string, boardUrl: string) =>
 		api<{ url: string; updated: boolean }>(`/api/boards/${boardId}/dailies/${day}/confluence`, { method: 'POST', body: { boardUrl } }),
 })
+
+/**
+ * Whether a note sits in a daily's "Topics to revisit" (topic) or "Agreements to follow up" (agreement) frame:
+ * the smallest frame its middle is in, inside a daily's frame (one started here, or a frame called "Daily…").
+ */
+export function dailyDropKind(
+	el: { x: number; y: number; w: number; h: number },
+	frames: { id: string; x: number; y: number; w: number; h: number; title: string }[],
+	dailyFrameIds: Set<string>,
+): 'topic' | 'agreement' | null {
+	const cx = el.x + el.w / 2
+	const cy = el.y + el.h / 2
+	const holds = (f: { x: number; y: number; w: number; h: number }, px: number, py: number) =>
+		px >= f.x && px <= f.x + f.w && py >= f.y && py <= f.y + f.h
+	const sub = frames.filter((f) => holds(f, cx, cy)).sort((a, b) => a.w * a.h - b.w * b.h)[0]
+	if (!sub) return null
+	const title = sub.title.trim().toLowerCase()
+	const kind = title.includes('agreement') ? 'agreement' : title.includes('topic') ? 'topic' : null
+	if (!kind) return null
+	const inDaily = frames.some(
+		(f) =>
+			f.id !== sub.id && (dailyFrameIds.has(f.id) || /^daily\b/i.test(f.title.trim())) && holds(f, sub.x + sub.w / 2, sub.y + sub.h / 2),
+	)
+	return inDaily ? kind : null
+}
