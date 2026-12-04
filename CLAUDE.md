@@ -1,6 +1,6 @@
 # co-bord
 
-Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospectivas), producto hermano de SparkyTC. La versión 0.19.0 está en `main`; 0.20.0 (tablas y mapas mentales, PR #24) y 0.21.0 (robustez y rendimiento) en desarrollo. Después, el release 1.0.0.
+Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospectivas), producto hermano de SparkyTC. La versión 0.20.0 está en `main`; 0.21.0 (robustez y rendimiento) en desarrollo. Después, el release 1.0.0.
 
 **Repositorio:** https://github.com/cesared19/co-bord.
 
