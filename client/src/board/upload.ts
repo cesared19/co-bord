@@ -3,7 +3,7 @@ export interface UploadedAsset {
 	url: string
 	name: string
 	contentType: string
-	kind: 'image' | 'video' | 'pdf'
+	kind: 'image' | 'video' | 'pdf' | 'audio' | 'design'
 	size: number
 }
 
@@ -47,3 +47,28 @@ export function readMediaSize(file: File): Promise<{ w: number; h: number } | nu
 		} else resolve(done(null))
 	})
 }
+
+/** Length of an audio file in seconds, read in the browser before uploading. */
+export function readAudioDuration(file: File): Promise<number | undefined> {
+	const url = URL.createObjectURL(file)
+	return new Promise((resolve) => {
+		const audio = document.createElement('audio')
+		audio.preload = 'metadata'
+		const done = (d: number | undefined) => {
+			URL.revokeObjectURL(url)
+			resolve(d)
+		}
+		audio.onloadedmetadata = () => done(Number.isFinite(audio.duration) ? Math.round(audio.duration) : undefined)
+		audio.onerror = () => done(undefined)
+		audio.src = url
+	})
+}
+
+/** Photoshop and Illustrator files, recognized by their name (browsers give them no useful type). */
+export const isDesignFile = (file: File) => /\.(psd|psb|ai)$/i.test(file.name)
+
+export const isAudioFile = (file: File) => file.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|oga|ogg|flac|opus)$/i.test(file.name)
+
+/** What the file picker offers. */
+export const UPLOAD_ACCEPT =
+	'image/png,image/jpeg,image/gif,image/webp,image/svg+xml,video/mp4,video/webm,video/ogg,video/quicktime,application/pdf,audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.psd,.psb,.ai'

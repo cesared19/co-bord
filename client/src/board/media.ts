@@ -9,6 +9,7 @@ export interface NewMedia {
 	name: string
 	start?: number
 	assetId?: string
+	duration?: number
 	w: number
 	h: number
 }
@@ -26,8 +27,14 @@ function youtubeStart(value: string | null): number | undefined {
 }
 
 const videoSize = { w: 560, h: 315 + MEDIA_HEADER }
+/** An audio player block. */
+export const AUDIO_SIZE = { w: 360, h: 104 + MEDIA_HEADER }
+/** A Photoshop or Illustrator file until its preview says its proportions. */
+export const DESIGN_SIZE = { w: 400, h: 300 + MEDIA_HEADER }
 
-/** Recognizes YouTube, Google Drive and Vimeo links, and links to images, videos and PDFs; any other web link becomes a link card. */
+const SPOTIFY_SRC = /^(playlist|album|track|episode|show|artist)\/([A-Za-z0-9]{22})$/
+
+/** Recognizes YouTube, Google Drive, Vimeo and Spotify links, and links to images, videos, audio and PDFs; any other web link becomes a link card. */
 export function parseMediaUrl(raw: string): NewMedia | null {
 	let url: URL
 	try {
@@ -65,11 +72,23 @@ export function parseMediaUrl(raw: string): NewMedia | null {
 		if (m) return { kind: 'vimeo', src: m[1], name: 'Vimeo video', ...videoSize }
 	}
 
+	if (host === 'open.spotify.com') {
+		// open.spotify.com/playlist/ID, also with a language (/intl-es/playlist/ID) or as an embed
+		const m = /^(?:\/intl-[\w-]+)?(?:\/embed)?\/(playlist|album|track|episode|show|artist)\/([A-Za-z0-9]{22})(?:\/|$)/.exec(path)
+		if (m) {
+			const [, type, id] = m
+			const short = type === 'track' || type === 'episode'
+			return { kind: 'spotify', src: `${type}/${id}`, name: `Spotify ${type}`, w: 400, h: (short ? 152 : 380) + MEDIA_HEADER }
+		}
+	}
+
 	const file = decodeURIComponent(path.split('/').pop() ?? '')
 	const ext = file.split('.').pop()?.toLowerCase() ?? ''
 	const href = url.toString()
 	if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif'].includes(ext)) return { kind: 'image', src: href, name: file, w: 400, h: 300 }
 	if (['mp4', 'webm', 'ogv', 'mov', 'm4v'].includes(ext)) return { kind: 'video', src: href, name: file, ...videoSize }
+	if (['mp3', 'wav', 'm4a', 'aac', 'oga', 'ogg', 'flac', 'opus'].includes(ext))
+		return { kind: 'audio', src: href, name: file, ...AUDIO_SIZE }
 	if (ext === 'pdf') return { kind: 'pdf', src: href, name: file, w: 420, h: 560 + MEDIA_HEADER }
 	return { kind: 'link', src: href, name: url.hostname + (path === '/' ? '' : path), w: 360, h: 96 }
 }
@@ -80,6 +99,11 @@ let guestToken: string | null = null
 export const setGuestToken = (token: string | null) => {
 	guestToken = token
 }
+export const currentGuestToken = () => guestToken
+
+/** The uploaded file as a download, with its name. */
+export const downloadUrl = (el: MediaElement) =>
+	el.assetId ? `/api/assets/${el.assetId}?download=1${guestToken ? `&guest=${encodeURIComponent(guestToken)}` : ''}` : null
 
 export function mediaUrl(el: MediaElement): string {
 	if (!el.assetId) return el.src
@@ -96,6 +120,10 @@ export function embedUrl(el: MediaElement): string | null {
 			return `https://drive.google.com/file/d/${id}/preview`
 		case 'vimeo':
 			return `https://player.vimeo.com/video/${id}`
+		case 'spotify': {
+			const m = SPOTIFY_SRC.exec(el.src)
+			return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}` : null
+		}
 		default:
 			return null
 	}
@@ -111,6 +139,10 @@ export function openUrl(el: MediaElement): string | null {
 			return `https://drive.google.com/file/d/${id}/view`
 		case 'vimeo':
 			return `https://vimeo.com/${id}`
+		case 'spotify': {
+			const m = SPOTIFY_SRC.exec(el.src)
+			return m ? `https://open.spotify.com/${m[1]}/${m[2]}` : null
+		}
 		case 'confluence':
 		case 'kanban':
 			return null
@@ -137,5 +169,6 @@ export function fitSize(w: number, h: number, max: number): { w: number; h: numb
 	return { w: Math.max(40, Math.round(w * scale)), h: Math.max(40, Math.round(h * scale)) }
 }
 
+const FREE_SIZE: MediaKind[] = ['link', 'confluence', 'kanban', 'audio', 'spotify']
 export const keepsRatio = (el: { type: string; kind?: MediaKind }) =>
-	el.type === 'sticky' || (el.type === 'media' && el.kind !== 'link' && el.kind !== 'confluence' && el.kind !== 'kanban')
+	el.type === 'sticky' || (el.type === 'media' && !FREE_SIZE.includes(el.kind!))

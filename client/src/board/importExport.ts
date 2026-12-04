@@ -297,6 +297,14 @@ const TYPES: Record<string, string> = {
 	ogg: 'video/ogg',
 	mov: 'video/quicktime',
 	pdf: 'application/pdf',
+	mp3: 'audio/mpeg',
+	wav: 'audio/wav',
+	m4a: 'audio/mp4',
+	aac: 'audio/aac',
+	oga: 'audio/ogg',
+	opus: 'audio/ogg',
+	flac: 'audio/flac',
+	// Photoshop and Illustrator files are recognized by their name
 }
 
 /**

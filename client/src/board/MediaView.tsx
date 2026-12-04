@@ -3,18 +3,24 @@ import {
 	Columns3,
 	ChevronLeft,
 	ChevronRight,
+	Download,
 	ExternalLink,
 	FileText,
 	Film,
 	Globe,
 	Image as ImageIcon,
+	ListMusic,
+	Music,
+	Palette,
 	PlaySquare,
 	Radio,
 } from 'lucide-react'
 import { api } from '../lib/api'
 import { type ConfluencePageCard, useBoardEnv } from './confluence'
 import { memo, useEffect, useRef, useState } from 'react'
-import { embedUrl, MEDIA_HEADER, mediaUrl, openUrl, safeUrl } from './media'
+import { currentGuestToken, downloadUrl, embedUrl, MEDIA_HEADER, mediaUrl, openUrl, safeUrl } from './media'
+import { AudioView } from './AudioPlayer'
+import { designPreview } from './design'
 import { loadPdf, renderPage } from './pdf'
 import type { MediaElement, MediaKind } from './types'
 import { type MediaState, useMediaState } from './mediaSync'
@@ -26,9 +32,12 @@ const icons: Record<MediaKind, typeof Film> = {
 	image: ImageIcon,
 	video: Film,
 	pdf: FileText,
+	audio: Music,
+	design: Palette,
 	youtube: PlaySquare,
 	drive: Film,
 	vimeo: PlaySquare,
+	spotify: ListMusic,
 	link: Globe,
 	confluence: BookOpen,
 	kanban: Columns3,
@@ -87,6 +96,8 @@ export const MediaView = memo(function MediaView({ el, active, dark }: Props) {
 
 	if (el.kind === 'confluence') return <ConfluenceView el={el} frame={frame} />
 	if (el.kind === 'kanban') return <KanbanView el={el} frame={frame} active={active} dark={dark} />
+	if (el.kind === 'audio') return <AudioView el={el} frame={frame} active={active} />
+	if (el.kind === 'design') return <DesignView el={el} frame={frame} canSave={media.canControl} />
 
 	const Icon = icons[el.kind]
 	const open = openUrl(el)
@@ -149,6 +160,17 @@ interface ContentProps {
 
 function Content({ el, media, playback, pdfPage }: ContentProps) {
 	const embed = embedUrl(el)
+	if (embed && el.kind === 'spotify')
+		return (
+			// each person plays it in their own Spotify: its player can't be controlled from here
+			<iframe
+				src={embed}
+				title={el.name}
+				loading="lazy"
+				allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+				style={{ width: '100%', height: '100%', border: 0, background: '#121212' }}
+			/>
+		)
 	if (embed && (el.kind === 'youtube' || el.kind === 'vimeo'))
 		return <SyncedEmbed kind={el.kind} src={embed} title={el.name} state={media.state} update={media.update} handle={playback} />
 	if (embed)
@@ -323,6 +345,83 @@ function ConfluenceView({ el, frame }: { el: MediaElement; frame: React.CSSPrope
 					<p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-300">{card.excerpt || 'This page is empty.'}</p>
 				) : (
 					<p className="mt-2 text-xs text-gray-500">Loading…</p>
+				)}
+			</div>
+		</div>
+	)
+}
+
+/**
+ * A Photoshop or Illustrator file: its preview (made in the browser the first time, see design.ts) and a download
+ * of the original. Without a preview, a card with the name.
+ */
+function DesignView({ el, frame, canSave }: { el: MediaElement; frame: React.CSSProperties; canSave: boolean }) {
+	const [preview, setPreview] = useState<string | null | undefined>(undefined)
+	const [failed, setFailed] = useState(false)
+	useEffect(() => {
+		if (!el.assetId) return setPreview(null)
+		let cancelled = false
+		designPreview(el.assetId, currentGuestToken(), canSave)
+			.then((url) => !cancelled && setPreview(url))
+			.catch(() => !cancelled && setFailed(true))
+		return () => {
+			cancelled = true
+		}
+	}, [el.assetId, canSave])
+	const download = downloadUrl(el)
+	const type = /\.ai$/i.test(el.name) ? 'Illustrator' : 'Photoshop'
+	return (
+		<div data-el={el.id} style={frame} className="flex flex-col text-gray-800 dark:text-gray-100">
+			<div
+				style={{ height: MEDIA_HEADER, fontSize: 13 }}
+				className="flex shrink-0 cursor-move items-center gap-2 border-b border-gray-200 bg-gray-50 px-2.5 dark:border-gray-700 dark:bg-gray-800"
+			>
+				<Palette size={15} className="shrink-0 text-gray-500 dark:text-gray-400" />
+				<span className="min-w-0 flex-1 truncate font-medium">{el.name}</span>
+				{download && (
+					<a
+						href={download}
+						download={el.name}
+						title={`Download the ${type} file`}
+						onPointerDown={(e) => e.stopPropagation()}
+						className="rounded p-1 text-gray-500 hover:bg-gray-200 hover:text-gray-900 dark:hover:bg-gray-700 dark:hover:text-white"
+					>
+						<Download size={14} />
+						<span className="sr-only">Download {el.name}</span>
+					</a>
+				)}
+			</div>
+			<div className="relative min-h-0 flex-1 bg-[repeating-conic-gradient(#f3f4f6_0_25%,#fff_0_50%)] bg-[length:16px_16px] dark:bg-[repeating-conic-gradient(#1f2937_0_25%,#111827_0_50%)]">
+				{preview ? (
+					<img
+						src={preview}
+						alt={`Preview of ${el.name}`}
+						draggable={false}
+						style={{ width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }}
+					/>
+				) : (
+					<div className="flex h-full flex-col items-center justify-center gap-2 bg-white p-3 text-center dark:bg-gray-800">
+						<Palette size={28} className="text-gray-400" />
+						<p className="text-sm font-medium">{type} file</p>
+						<p className="text-xs text-gray-500">
+							{preview === undefined && !failed
+								? 'Making a preview…'
+								: failed
+									? "The preview couldn't be loaded."
+									: 'This file has no preview. Download it to open it.'}
+						</p>
+						{download && preview === null && (
+							<a
+								href={download}
+								download={el.name}
+								onPointerDown={(e) => e.stopPropagation()}
+								className="pointer-events-auto flex items-center gap-1.5 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+							>
+								<Download size={14} />
+								Download
+							</a>
+						)}
+					</div>
 				)}
 			</div>
 		</div>

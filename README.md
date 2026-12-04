@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (0.18.0)
+## Features (0.19.0)
 
 ### Boards
 
@@ -30,10 +30,13 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 -  **Find** (Ctrl F) text in notes, shapes and text, frame titles, connector labels, file names and comments; Enter goes to the next match.
 -  **Follow** someone's view by clicking their avatar in the header (Esc or moving the board stops). **Present** (editors) has everyone follow you, with ← → going through the frames like slides, full screen; others can step out and follow again.
 
-### Images, videos and PDFs
+### Images, videos, audio and files
 
--  **Upload** images (PNG, JPEG, GIF, WebP, SVG), videos (MP4, WebM, Ogg, MOV) and PDFs from the media button, or **drop** or **paste** them on the board. Several files are laid out side by side; uploads show their progress.
--  **Embed links** from YouTube (including Shorts and a start time), Google Drive and Vimeo, or links to an image, a video or a PDF. Pasting such a link on the board embeds it too; other web links become a link card.
+-  **Upload** images (PNG, JPEG, WebP, SVG and animated GIFs), videos (MP4, WebM, Ogg, MOV), audio (MP3, WAV, M4A, AAC, Ogg, FLAC), PDFs and Photoshop or Illustrator files (PSD, AI) from the media button, or **drop** or **paste** them on the board. Several files are laid out side by side; uploads show their progress.
+-  **Embed links** from YouTube (including Shorts and a start time), Google Drive, Vimeo and Spotify (playlists, albums, tracks, episodes and shows), or links to an image, a video, audio or a PDF. Pasting such a link on the board embeds it too; other web links become a link card.
+-  **Board audio**: uploaded audio files are players that play **for everyone on the board**, one at a time. Editors play, pause, jump and go to the previous or next track (the board's audio blocks in reading order: top to bottom, then left to right); when a track ends the next one starts. A bar at the top shows what's playing, with its controls and **Mute for me**. If the browser blocks playing, a click joins in at the same point. Viewers listen along.
+-  **Spotify** blocks use Spotify's own player: each person plays them in their own Spotify (Spotify doesn't let other sites control or sync it, nor download its music).
+-  **Photoshop and Illustrator files** show a preview and a **Download** button for the original. The preview is the image Photoshop saves with the file ("Maximize compatibility"), or the artboard of Illustrator files saved with PDF content ("Create PDF Compatible File"); the first editor's browser that shows the file makes it, and the server keeps it. Files without one show a card with their name.
 -  Every block is resized like any element (keeping its proportions from the corners) and can be connected to shapes.
 -  **Videos play inside the board** and **PDFs page inside their block**: click a block to select it, then use its player or page buttons; drag it by its title bar. Playback and the PDF page are per person. The title bar opens the original in a new tab.
 -  Google Drive files play for people who can open them in Google Drive. Uploaded files are visible only to the project's members.
@@ -67,7 +70,7 @@ Keep one board per team for its dailies, and follow up what's discussed and agre
 
 With Jira connected, put the team's Jira board next to its dailies and work it from there.
 
--  In **Images, videos and PDFs**, pick a Jira board under **Jira board as a Kanban**. The block shows the board's columns with the issues of its **active sprint** (scrum boards) or its issues (Kanban boards, without those done more than two weeks ago). Each card shows the key, summary, type, priority, status and assignee. The **filter** button narrows it with JQL (like `assignee = currentUser()`).
+-  In **Images, videos, audio and files**, pick a Jira board under **Jira board as a Kanban**. The block shows the board's columns with the issues of its **active sprint** (scrum boards) or its issues (Kanban boards, without those done more than two weeks ago). Each card shows the key, summary, type, priority, status and assignee. The **filter** button narrows it with JQL (like `assignee = currentUser()`).
 -  Select the block, then **drag a card to another column**: co-bord applies the Jira transition that leads there. When several do (a column with two statuses), you choose one; when Jira has none from where the issue is, the card goes back and says why.
 -  **Click a card** to open the issue: change its status with any transition Jira offers, its **assignee**, read its description and latest comments, and **comment**. **+** on a column **creates an issue** there, in the board's project (and in the active sprint).
 -  **Track in the daily** follows the issue up as a daily topic, with its Jira status; the card shows that it's tracked.
@@ -174,6 +177,7 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 6. ~~Automations: guided retrospectives and notifications~~ (0.6.0); ~~card rules and generating SparkyTC test cases from a flow~~ (0.7.0)
 7. ~~Alignment guides, grid, rotation, resizing several elements and a minimap~~ (0.9.0); ~~comments, version history and synced videos and PDF pages~~ (0.10.0); ~~following and presenting, find and PDF export~~ (0.11.0); ~~groups, locking, drawing and more templates~~ (0.13.0)
 8. ~~Daily SCRUMs with topics and agreements followed up outside Jira~~ (0.17.0); ~~a Jira Kanban board on the board, editable~~ (0.18.0)
+9. ~~Board audio played together, Spotify embeds, and Photoshop and Illustrator files with a preview~~ (0.19.0)
 
 ## Running it
 

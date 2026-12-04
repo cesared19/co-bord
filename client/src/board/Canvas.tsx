@@ -29,7 +29,9 @@ import {
 } from 'lucide-react'
 import { anchorFor, CommentPins, CommentsPanel, Composer, pinPoint, type Thread, ThreadPopover, useComments } from './Comments'
 import { HistoryPanel } from './HistoryPanel'
-import { MediaSync, MediaSyncContext } from './mediaSync'
+import { MediaSync } from './mediaSync'
+import { AudioSync } from './audio'
+import { BoardMediaProvider, NowPlaying } from './AudioPlayer'
 import { framesInOrder } from './pdfExport'
 import { type Match, SearchBar } from './Search'
 import { GenerateTestsDialog } from './GenerateTestsDialog'
@@ -43,11 +45,11 @@ import type { Follows } from './follows'
 import { api } from '../lib/api'
 import { download, renderPng } from './exportPng'
 import { ContextToolbar } from './ContextToolbar'
-import { fitSize, keepsRatio, MEDIA_HEADER, type NewMedia, parseMediaUrl } from './media'
+import { AUDIO_SIZE, DESIGN_SIZE, fitSize, keepsRatio, MEDIA_HEADER, type NewMedia, parseMediaUrl } from './media'
 import { MediaView } from './MediaView'
 import { type AgileBoard, KanbanContext, type KanbanEnv, searchJiraBoards } from './kanban'
 import { JiraIssuePanel, NewJiraIssuePanel } from './JiraIssuePanel'
-import { readMediaSize, uploadAsset } from './upload'
+import { isAudioFile, isDesignFile, readAudioDuration, readMediaSize, uploadAsset } from './upload'
 import {
 	type ConnectorGeometry,
 	connectorGeometry,
@@ -380,6 +382,7 @@ export function Canvas({
 	const [openThread, setOpenThread] = useState<number | null>(null)
 	const [showResolved, setShowResolved] = useState(false)
 	const mediaSync = useMemo(() => new MediaSync(store.doc, !readOnly, user.displayName), [store, readOnly, user.displayName])
+	const audioSync = useMemo(() => new AudioSync(store.doc, !readOnly, user.displayName), [store, readOnly, user.displayName])
 	const showCoverage = panel === 'coverage'
 	const setShowCoverage = (on: boolean) => setPanel(on ? 'coverage' : null)
 	const openPanel = (which: 'coverage' | 'retro') => setPanel(which)
@@ -651,6 +654,7 @@ export function Canvas({
 						name: m.name,
 						...(m.assetId ? { assetId: m.assetId } : {}),
 						...(m.start ? { start: m.start } : {}),
+						...(m.duration ? { duration: m.duration } : {}),
 						w: m.w,
 						h: m.h,
 						x: Math.round(x),
@@ -674,14 +678,21 @@ export function Canvas({
 			// sizes first, so the files can be laid out in a row before they finish uploading
 			const items = await Promise.all(
 				files.map(async (file) => {
-					const natural = await readMediaSize(file)
 					let size: { w: number; h: number }
-					if (file.type.startsWith('image/')) size = fitSize(natural?.w ?? 0, natural?.h ?? 0, 480)
-					else if (file.type.startsWith('video/')) {
-						const fitted = fitSize(natural?.w || 16, natural?.h || 9, 560)
-						size = { w: fitted.w, h: fitted.h + MEDIA_HEADER }
-					} else size = { w: 420, h: 560 + MEDIA_HEADER }
-					return { file, size, id: `${file.name}-${Math.random()}` }
+					let duration: number | undefined
+					if (isDesignFile(file)) size = DESIGN_SIZE
+					else if (isAudioFile(file)) {
+						size = AUDIO_SIZE
+						duration = await readAudioDuration(file)
+					} else {
+						const natural = await readMediaSize(file)
+						if (file.type.startsWith('image/')) size = fitSize(natural?.w ?? 0, natural?.h ?? 0, 480)
+						else if (file.type.startsWith('video/')) {
+							const fitted = fitSize(natural?.w || 16, natural?.h || 9, 560)
+							size = { w: fitted.w, h: fitted.h + MEDIA_HEADER }
+						} else size = { w: 420, h: 560 + MEDIA_HEADER }
+					}
+					return { file, size, duration, id: `${file.name}-${Math.random()}` }
 				}),
 			)
 			const gap = 40
@@ -698,12 +709,12 @@ export function Canvas({
 			})
 			setUploads((list) => [...list, ...placed.map((p) => ({ id: p.id, name: p.file.name, progress: 0 }))])
 			await Promise.all(
-				placed.map(async ({ file, size, id, center }) => {
+				placed.map(async ({ file, size, duration, id, center }) => {
 					try {
 						const asset = await uploadAsset(boardId, file, (progress) =>
 							setUploads((list) => list.map((u) => (u.id === id ? { ...u, progress } : u))),
 						)
-						insertMedia([{ kind: asset.kind, src: asset.url, assetId: asset.id, name: asset.name, ...size }], center, true)
+						insertMedia([{ kind: asset.kind, src: asset.url, assetId: asset.id, name: asset.name, duration, ...size }], center, true)
 						setUploads((list) => list.filter((u) => u.id !== id))
 					} catch (e) {
 						setUploads((list) => list.map((u) => (u.id === id ? { ...u, error: (e as Error).message } : u)))
@@ -1896,7 +1907,8 @@ export function Canvas({
 		? sorted.filter(
 				(el) =>
 					keep.has(el.id) ||
-					(el.type === 'media' && (el.kind === 'video' || el.kind === 'youtube' || el.kind === 'vimeo' || el.kind === 'drive')) ||
+					(el.type === 'media' &&
+						(el.kind === 'video' || el.kind === 'youtube' || el.kind === 'vimeo' || el.kind === 'drive' || el.kind === 'spotify')) ||
 					intersects(cullRect, roughBounds(el)),
 			)
 		: sorted
@@ -1930,7 +1942,7 @@ export function Canvas({
 	const showGrid = gridSize >= 8
 
 	return (
-		<MediaSyncContext.Provider value={mediaSync}>
+		<BoardMediaProvider media={mediaSync} audio={audioSync} elements={elements}>
 			<div className="relative h-full w-full overflow-hidden select-none" style={{ background: 'var(--board-bg)' }}>
 				<div
 					ref={containerRef}
@@ -2277,10 +2289,19 @@ export function Canvas({
 				)}
 				{dropping && (
 					<div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-brand-500 bg-brand-500/5 text-sm font-medium text-brand-700 dark:text-brand-300">
-						Drop images, videos or PDFs to add them to the board
+						Drop images, videos, audio, PDFs or design files to add them to the board
 					</div>
 				)}
 
+				{/* the board's audio: under the buttons at the top, on phones too */}
+				<div data-ui className="absolute top-16 left-1/2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 justify-center">
+					<NowPlaying
+						onLocate={(id) => {
+							setSelection([id])
+							fit([id])
+						}}
+					/>
+				</div>
 				{(session.timer || session.voting || showRanking) && (
 					<div data-ui className="absolute top-3 left-1/2 z-20 flex max-w-[calc(100%-120px)] -translate-x-1/2 flex-col items-center gap-2">
 						<TimerPill session={session.session} state={session} canControl={!readOnly} />
@@ -2821,7 +2842,7 @@ export function Canvas({
 					/>
 				)}
 			</div>
-		</MediaSyncContext.Provider>
+		</BoardMediaProvider>
 	)
 }
 

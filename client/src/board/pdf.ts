@@ -27,3 +27,10 @@ export async function renderPage(doc: PDFDocumentProxy, pageNumber: number, canv
 	await page.render({ canvas, viewport }).promise
 	return { width: base.width, height: base.height }
 }
+
+/** A PDF already in memory (the first page of an Illustrator file, for its preview). */
+export async function pdfFromData(data: Uint8Array): Promise<PDFDocumentProxy> {
+	const pdfjs = await import('pdfjs-dist')
+	pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+	return pdfjs.getDocument({ data }).promise
+}

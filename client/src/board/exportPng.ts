@@ -13,7 +13,9 @@ import {
 	textInsets,
 	unionBounds,
 } from './geometry'
-import { MEDIA_HEADER, mediaUrl, safeUrl } from './media'
+import { currentGuestToken, MEDIA_HEADER, mediaUrl, safeUrl } from './media'
+import { designPreview } from './design'
+import { formatTime } from './audio'
 import { loadPdf, renderPage } from './pdf'
 import { inkPath } from './ink'
 import { type BoardElement, type DrawElement, drawOrder, type FrameElement, type MediaElement, type TextBox } from './types'
@@ -208,6 +210,13 @@ async function loadPictures(list: BoardElement[]): Promise<Map<string, Picture>>
 					img.src = url
 					await img.decode()
 					result.set(el.id, img)
+				} else if (el.kind === 'design' && el.assetId) {
+					const preview = await designPreview(el.assetId, currentGuestToken(), false)
+					if (!preview) return
+					const img = new Image()
+					img.src = preview
+					await img.decode()
+					result.set(el.id, img)
 				} else if (el.kind === 'pdf') {
 					const canvas = document.createElement('canvas')
 					await renderPage(await loadPdf(url), 1, canvas, Math.min(1600, el.w * 2))
@@ -255,7 +264,7 @@ function drawMedia(ctx: CanvasRenderingContext2D, el: MediaElement, picture: Pic
 		)
 	}
 	const body = { y: header, h: el.h - header }
-	if (el.kind === 'pdf' && picture) {
+	if ((el.kind === 'pdf' || el.kind === 'design') && picture) {
 		ctx.fillStyle = dark ? '#111827' : '#f3f4f6'
 		ctx.fillRect(0, body.y, el.w, body.h)
 		const scale = Math.min(el.w / picture.width, body.h / picture.height)
@@ -272,6 +281,36 @@ function drawMedia(ctx: CanvasRenderingContext2D, el: MediaElement, picture: Pic
 		ctx.fillText('Confluence page', 12, body.y + 36)
 	} else if (el.kind === 'kanban') {
 		drawKanban(ctx, el, body, dark)
+	} else if (el.kind === 'audio') {
+		// the play button and the length
+		const r = Math.min(20, body.h / 4)
+		const cx = 12 + r
+		const cy = body.y + body.h / 2
+		ctx.fillStyle = '#c01c37'
+		ctx.beginPath()
+		ctx.arc(cx, cy, r, 0, Math.PI * 2)
+		ctx.fill()
+		ctx.fillStyle = '#ffffff'
+		ctx.beginPath()
+		ctx.moveTo(cx - r * 0.3, cy - r * 0.45)
+		ctx.lineTo(cx + r * 0.5, cy)
+		ctx.lineTo(cx - r * 0.3, cy + r * 0.45)
+		ctx.closePath()
+		ctx.fill()
+		ctx.fillStyle = '#6b7280'
+		ctx.font = `400 13px ${FONT}`
+		ctx.textBaseline = 'middle'
+		ctx.textAlign = 'left'
+		ctx.fillText(el.duration ? `Audio · ${formatTime(el.duration)}` : 'Audio', cx + r + 12, cy)
+	} else if (el.kind === 'design' || el.kind === 'spotify') {
+		ctx.fillStyle = el.kind === 'spotify' ? '#121212' : dark ? '#111827' : '#f3f4f6'
+		ctx.fillRect(0, body.y, el.w, body.h)
+		ctx.fillStyle = el.kind === 'spotify' ? '#1ed760' : '#6b7280'
+		ctx.font = `600 14px ${FONT}`
+		ctx.textAlign = 'center'
+		ctx.textBaseline = 'middle'
+		const label = el.kind === 'spotify' ? `Spotify ${el.src.split('/')[0]}` : /\.ai$/i.test(el.name) ? 'Illustrator file' : 'Photoshop file'
+		ctx.fillText(label, el.w / 2, body.y + body.h / 2)
 	} else if (el.kind === 'link') {
 		ctx.fillStyle = '#c01c37'
 		ctx.font = `400 13px ${FONT}`
