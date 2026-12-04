@@ -193,4 +193,40 @@ describe('robustness', () => {
 		expect(await env.ctx.cleanupAssets!()).toEqual({ deleted: 0 })
 		expect(await since(used.id)).toBeNull()
 	})
+
+	it('keeps changes the database refused, saves them when it can, and says so in /api/health', async () => {
+		const project = (await admin.post('/api/projects', { name: 'Saves' })).body.project
+		await admin.put(`/api/projects/${project.id}/members/${eddieId}`, { role: 'editor' })
+		const board = (await eddie.post(`/api/projects/${project.id}/boards`, { name: 'Flaky' })).body.board
+		expect((await fetch(`${env.url}/api/health`)).status).toBe(200)
+
+		// the database refuses to save this board for a while
+		await env.db.query(`ALTER TABLE boards ADD CONSTRAINT refuse_saves CHECK (document IS NULL) NOT VALID`)
+		const a = connect(board.id, eddie.cookie)
+		await until(() => a.provider.isSynced)
+		a.elements.set('n1', { id: 'n1', type: 'sticky', text: 'kept', x: 0, y: 0, w: 100, h: 100, z: 1 })
+		await until(async () => ((await (await fetch(`${env.url}/api/health`)).json()) as { unsavedBoards?: number }).unsavedBoards === 1)
+		// everyone leaves: the board is unloaded, its changes stay waiting
+		a.provider.destroy()
+		await new Promise((r) => setTimeout(r, 500))
+		const stored = async () =>
+			(await env.db.query<{ document: Buffer | null }>('SELECT document FROM boards WHERE id = $1', [board.id])).rows[0].document
+		expect(await stored()).toBeNull()
+
+		// opened again meanwhile, the change is there
+		const b = connect(board.id, eddie.cookie)
+		await until(() => b.provider.isSynced)
+		expect(b.elements.get('n1')).toMatchObject({ text: 'kept' })
+		b.provider.destroy()
+
+		// the database is back: it's saved
+		await env.db.query('ALTER TABLE boards DROP CONSTRAINT refuse_saves')
+		await until(async () => !!(await stored()))
+		const doc = new Y.Doc()
+		Y.applyUpdate(doc, new Uint8Array((await stored())!))
+		expect(doc.getMap('elements').get('n1')).toMatchObject({ text: 'kept' })
+		const health = (await (await fetch(`${env.url}/api/health`)).json()) as Record<string, unknown>
+		expect(health).toMatchObject({ ok: true, database: true })
+		expect(health.unsavedBoards).toBeUndefined()
+	})
 })

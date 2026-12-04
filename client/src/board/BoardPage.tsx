@@ -1,5 +1,6 @@
 import { ArrowLeft, Check, Eye, Link2, Share2, WifiOff } from 'lucide-react'
 import { ShareDialog } from './ShareDialog'
+import { BoardErrorBoundary } from './BoardError'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Logo } from '../components/Logo'
@@ -93,7 +94,7 @@ function BoardSession({
 	const dark = useIsDark()
 	const readOnly = !canEdit(board.role)
 	const { store, provider } = connection
-	const { elements, peers, status, synced } = useBoardDoc(connection, user, readOnly)
+	const { elements, peers, status, synced, unsynced } = useBoardDoc(connection, user, readOnly)
 	useEffect(() => {
 		const onClose = ({ event }: { event: { reason?: string } }) => {
 			if (event.reason === 'Access changed') onAccessChanged()
@@ -172,10 +173,20 @@ function BoardSession({
 				<div className="ml-auto flex items-center gap-2">
 					{status !== 'connected' && status !== 'denied' && synced && (
 						<span
-							className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"
-							title="Your changes are kept and sent when the connection is back"
+							role="status"
+							className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+							title={
+								unsynced ? "Connection lost. Keep this tab open: your changes are sent when it's back." : 'Connection lost. Reconnecting…'
+							}
 						>
-							<WifiOff size={14} /> <span className="hidden sm:inline">Reconnecting…</span>
+							<WifiOff size={14} />
+							<span className="hidden sm:inline">Reconnecting…</span>
+							{unsynced > 0 && (
+								<span>
+									<span className="sm:hidden">!</span>
+									<span className="hidden sm:inline">· changes not saved yet</span>
+								</span>
+							)}
 						</span>
 					)}
 					<NotificationsBell />
@@ -228,25 +239,27 @@ function BoardSession({
 					</div>
 				) : (
 					<BoardEnvContext.Provider value={env}>
-						<Canvas
-							store={store}
-							elements={elements}
-							peers={peers}
-							provider={provider}
-							readOnly={readOnly}
-							boardId={board.id}
-							dark={dark}
-							following={following}
-							onFollow={setFollowing}
-							user={user}
-							boardName={board.name}
-							projectId={board.projectId}
-							sparky={sparky}
-							confluence={confluence}
-							follows={follows}
-							focusId={focusId}
-							owner={board.role === 'owner'}
-						/>
+						<BoardErrorBoundary>
+							<Canvas
+								store={store}
+								elements={elements}
+								peers={peers}
+								provider={provider}
+								readOnly={readOnly}
+								boardId={board.id}
+								dark={dark}
+								following={following}
+								onFollow={setFollowing}
+								user={user}
+								boardName={board.name}
+								projectId={board.projectId}
+								sparky={sparky}
+								confluence={confluence}
+								follows={follows}
+								focusId={focusId}
+								owner={board.role === 'owner'}
+							/>
+						</BoardErrorBoundary>
 					</BoardEnvContext.Provider>
 				)}
 			</div>

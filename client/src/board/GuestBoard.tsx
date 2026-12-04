@@ -1,3 +1,4 @@
+import { BoardErrorBoundary } from './BoardError'
 import { Eye } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
@@ -123,25 +124,27 @@ function GuestCanvas({
 						<Spinner />
 					</div>
 				) : (
-					<Canvas
-						store={store}
-						elements={elements}
-						peers={peers}
-						provider={provider}
-						readOnly
-						guest
-						boardId={board.id}
-						dark={dark}
-						following={following}
-						onFollow={setFollowing}
-						user={user}
-						boardName={board.name}
-						projectId={0}
-						sparky={null}
-						confluence={null}
-						follows={NO_FOLLOWS}
-						focusId={null}
-					/>
+					<BoardErrorBoundary>
+						<Canvas
+							store={store}
+							elements={elements}
+							peers={peers}
+							provider={provider}
+							readOnly
+							guest
+							boardId={board.id}
+							dark={dark}
+							following={following}
+							onFollow={setFollowing}
+							user={user}
+							boardName={board.name}
+							projectId={0}
+							sparky={null}
+							confluence={null}
+							follows={NO_FOLLOWS}
+							focusId={null}
+						/>
+					</BoardErrorBoundary>
 				)}
 			</div>
 		</div>

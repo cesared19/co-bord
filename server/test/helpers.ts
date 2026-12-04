@@ -35,6 +35,7 @@ export async function startEnv(opts: { retroWriter?: RetroWriter } = {}): Promis
 			notifyDelayMs: 100,
 			rulePollMs: 0,
 			topicJiraCheckMs: 0,
+			saveRetryMs: 200,
 		},
 		db,
 		opts,

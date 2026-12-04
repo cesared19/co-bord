@@ -57,6 +57,8 @@ export function useBoardDoc({ store, provider }: BoardConnection, user: User, re
 
 	const [status, setStatus] = useState<ConnectionStatus>('connecting')
 	const [synced, setSynced] = useState(provider.isSynced)
+	/** Changes made here that the server hasn't confirmed yet. */
+	const [unsynced, setUnsynced] = useState(provider.unsyncedChanges)
 
 	useEffect(() => {
 		const onStatus = ({ status }: { status: string }) =>
@@ -68,6 +70,15 @@ export function useBoardDoc({ store, provider }: BoardConnection, user: User, re
 		provider.on('status', onStatus)
 		provider.on('synced', onSynced)
 		provider.on('authenticationFailed', onDenied)
+		const onUnsynced = ({ number }: { number: number }) => setUnsynced(number)
+		provider.on('unsyncedChanges', onUnsynced)
+		// leaving with changes the server doesn't have yet loses them: the browser asks first
+		const onLeave = (e: BeforeUnloadEvent) => {
+			if (!provider.hasUnsyncedChanges) return
+			e.preventDefault()
+			e.returnValue = ''
+		}
+		window.addEventListener('beforeunload', onLeave)
 		// events may have fired before these listeners
 		if (provider.isSynced) setSynced(true)
 		if (provider.isAuthenticated) setStatus('connected')
@@ -76,12 +87,14 @@ export function useBoardDoc({ store, provider }: BoardConnection, user: User, re
 			provider.off('status', onStatus)
 			provider.off('synced', onSynced)
 			provider.off('authenticationFailed', onDenied)
+			provider.off('unsyncedChanges', onUnsynced)
+			window.removeEventListener('beforeunload', onLeave)
 		}
 	}, [provider, user])
 
 	const elements = useElements(store)
 	const peers = usePeers(provider, user.id)
-	return { elements, peers, status, synced }
+	return { elements, peers, status, synced, unsynced }
 }
 
 function useElements(store: BoardStore): Map<string, BoardElement> {

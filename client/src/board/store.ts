@@ -4,6 +4,7 @@ import { connectorGeometry, type ElementMap } from './geometry'
 import { copiedGroups } from './groups'
 import type { BoardElement, DistributiveOmit, Point } from './types'
 import { isBox } from './types'
+import { isDrawable } from './validate'
 
 /** Marks local edits so undo only reverts what this user did. */
 export const LOCAL = Symbol('local')
@@ -24,12 +25,16 @@ export class BoardStore {
 		this.undo = new Y.UndoManager(this.map, { trackedOrigins: new Set([LOCAL]), captureTimeout: 400 })
 	}
 
+	/** The elements this co-bord can draw (see isDrawable). */
 	elements(): ElementMap {
-		return new Map(this.map.entries())
+		const all: ElementMap = new Map()
+		for (const [id, el] of this.map.entries()) if (isDrawable(el)) all.set(id, el)
+		return all
 	}
 
-	get(id: string) {
-		return this.map.get(id)
+	get(id: string): BoardElement | undefined {
+		const el = this.map.get(id)
+		return isDrawable(el) ? el : undefined
 	}
 
 	private transact(fn: () => void) {
@@ -39,7 +44,7 @@ export class BoardStore {
 
 	maxZ() {
 		let z = 0
-		for (const el of this.map.values()) z = Math.max(z, el.z)
+		for (const el of this.elements().values()) z = Math.max(z, el.z)
 		return z
 	}
 
@@ -59,7 +64,7 @@ export class BoardStore {
 	update(patches: Map<string, Patch> | [string, Patch][]) {
 		this.transact(() => {
 			for (const [id, patch] of patches) {
-				const current = this.map.get(id)
+				const current = this.get(id)
 				if (current) this.map.set(id, { ...current, ...patch } as BoardElement)
 			}
 		})
@@ -88,7 +93,7 @@ export class BoardStore {
 
 	bringToFront(ids: string[]) {
 		const sorted = ids
-			.map((id) => this.map.get(id))
+			.map((id) => this.get(id))
 			.filter((e): e is BoardElement => !!e)
 			.sort((a, b) => a.z - b.z)
 		let z = this.maxZ()
@@ -97,10 +102,10 @@ export class BoardStore {
 
 	sendToBack(ids: string[]) {
 		const sorted = ids
-			.map((id) => this.map.get(id))
+			.map((id) => this.get(id))
 			.filter((e): e is BoardElement => !!e)
 			.sort((a, b) => b.z - a.z)
-		let z = Math.min(0, ...[...this.map.values()].map((e) => e.z))
+		let z = Math.min(0, ...[...this.elements().values()].map((e) => e.z))
 		this.update(sorted.map((el) => [el.id, { z: --z }]))
 	}
 

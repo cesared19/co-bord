@@ -58,6 +58,9 @@ export function createCollab(ctx: Ctx) {
 		async onLoadDocument({ documentName, document }) {
 			const { rows } = await db.query<{ document: Buffer | null }>('SELECT document FROM boards WHERE id = $1', [documentName])
 			if (rows[0]?.document) Y.applyUpdate(document, new Uint8Array(rows[0].document))
+			// changes that couldn't be saved yet aren't lost: they're part of the board again
+			const unsaved = pending.get(documentName)
+			if (unsaved) Y.applyUpdate(document, new Uint8Array(unsaved.state))
 			watcher.loaded(documentName, document)
 			rules?.loaded(documentName, document)
 			return document
@@ -73,8 +76,45 @@ export function createCollab(ctx: Ctx) {
 		},
 	})
 
+	/**
+	 * Boards whose last save failed (the database was away): their state is kept here and saved again every
+	 * `retryMs`, even after everyone has left the board, until it works.
+	 */
+	const pending = new Map<string, { state: Buffer; userId: number | null }>()
+	const retryMs = ctx.config.saveRetryMs ?? 15_000
+	let retrying = false
+	async function retryPending() {
+		if (retrying || !pending.size) return
+		retrying = true
+		try {
+			for (const [boardId, { state, userId }] of [...pending]) {
+				// a newer save of the open board may have worked meanwhile
+				if (pending.get(boardId)?.state !== state) continue
+				try {
+					await write(boardId, state, userId)
+					if (pending.get(boardId)?.state === state) pending.delete(boardId)
+					console.log(`Saved board ${boardId} after an earlier failure`)
+				} catch {
+					/* still away: next time */
+				}
+			}
+		} finally {
+			retrying = false
+		}
+	}
+
 	async function save(boardId: string, document: Y.Doc, userId: number | null) {
 		const state = Buffer.from(Y.encodeStateAsUpdate(document))
+		try {
+			await write(boardId, state, userId)
+			pending.delete(boardId)
+		} catch (e) {
+			console.error(`Saving board ${boardId} failed; it will be tried again`, e)
+			pending.set(boardId, { state, userId })
+		}
+	}
+
+	async function write(boardId: string, state: Buffer, userId: number | null) {
 		await db.query('UPDATE boards SET document = $2, updated_at = now(), updated_by = COALESCE($3, updated_by) WHERE id = $1', [
 			boardId,
 			state,
@@ -130,10 +170,12 @@ export function createCollab(ctx: Ctx) {
 	const every = ctx.config.cleanupEveryMs ?? 0
 	// owners are reminded of what's due, checked every hour
 	const remind = () => remindDueTopics(db).catch((e) => console.error('Topic reminders failed', e))
-	const timers =
-		every > 0
+	const timers = [setInterval(() => void retryPending(), retryMs)] as ReturnType<typeof setTimeout>[]
+	timers.push(
+		...(every > 0
 			? [setTimeout(housekeeping, 60_000), setInterval(housekeeping, every), setTimeout(remind, 90_000), setInterval(remind, 3_600_000)]
-			: []
+			: []),
+	)
 
 	/** Hocuspocus closes just the document and sends this reason; the app then reads the board again and reconnects. */
 	const ACCESS_CHANGED = { code: 4001, reason: 'Access changed' }
@@ -202,8 +244,10 @@ export function createCollab(ctx: Ctx) {
 		await rules?.stop()
 		hocuspocus.flushPendingStores()
 		await Promise.all([...hocuspocus.documents.values()].map((d) => save(d.name, d, null).catch(() => {})))
+		await retryPending()
+		if (pending.size) console.error(`${pending.size} boards could not be saved before stopping: ${[...pending.keys()].join(', ')}`)
 		hocuspocus.closeConnections()
 	}
 
-	return { hocuspocus, handle, close, watcher, rules }
+	return { hocuspocus, handle, close, watcher, rules, unsavedBoards: () => [...pending.keys()] }
 }

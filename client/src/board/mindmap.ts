@@ -61,10 +61,36 @@ export function newMindMap(at: { x: number; y: number }, text = 'Central idea'):
 	}
 }
 
+/**
+ * Each node's children and each node's edge, worked out once per version of the board (the element maps are
+ * new on every change), so laying out or drawing a big map doesn't look through the whole board per node.
+ */
+interface MindIndex {
+	children: Map<string, MindNode[]>
+	edges: Map<string, MindEdge>
+	any: boolean
+}
+const indexes = new WeakMap<ElementMap, MindIndex>()
+function indexOf(elements: ElementMap): MindIndex {
+	let index = indexes.get(elements)
+	if (index) return index
+	index = { children: new Map(), edges: new Map(), any: false }
+	for (const el of elements.values()) {
+		if (isMindNode(el)) {
+			index.any = true
+			if (!el.mind.parent) continue
+			const list = index.children.get(el.mind.parent)
+			if (list) list.push(el)
+			else index.children.set(el.mind.parent, [el])
+		} else if (isMindEdge(el) && el.to.id) index.edges.set(el.to.id, el)
+	}
+	for (const list of index.children.values()) list.sort((a, b) => a.mind.order - b.mind.order)
+	indexes.set(elements, index)
+	return index
+}
+
 export function children(elements: ElementMap, id: string): MindNode[] {
-	const out: MindNode[] = []
-	for (const el of elements.values()) if (isMindNode(el) && el.mind.parent === id) out.push(el)
-	return out.sort((a, b) => a.mind.order - b.mind.order)
+	return indexOf(elements).children.get(id) ?? []
 }
 
 /** A node's children, their children and so on. */
@@ -102,8 +128,7 @@ const depthOf = (elements: ElementMap, node: MindNode) => {
 }
 
 /** The edge that joins a node to its parent. */
-export const edgeTo = (elements: ElementMap, id: string): MindEdge | undefined =>
-	[...elements.values()].find((el): el is MindEdge => isMindEdge(el) && el.to.id === id)
+export const edgeTo = (elements: ElementMap, id: string): MindEdge | undefined => indexOf(elements).edges.get(id)
 
 /** A new child of `parentId` (last of its siblings) and the edge to it. */
 export function newChild(elements: ElementMap, parentId: string, after?: string): [MindNode, MindEdge] | null {
@@ -165,12 +190,16 @@ export function newChild(elements: ElementMap, parentId: string, after?: string)
 /** Nodes and edges hidden inside collapsed nodes: not drawn, found or selected. */
 export function hiddenByCollapse(elements: ElementMap): Set<string> {
 	const hidden = new Set<string>()
+	if (!indexOf(elements).any) return hidden
 	for (const el of elements.values()) {
 		if (!isMindNode(el) || !el.mind.collapsed) continue
 		for (const d of descendants(elements, el.id)) hidden.add(d.id)
 	}
-	if (!hidden.size) return hidden
-	for (const el of elements.values()) if (isMindEdge(el) && el.to.id && hidden.has(el.to.id)) hidden.add(el.id)
+	const { edges } = indexOf(elements)
+	for (const id of [...hidden]) {
+		const edge = edges.get(id)
+		if (edge) hidden.add(edge.id)
+	}
 	return hidden
 }
 
@@ -193,8 +222,7 @@ export function layoutMindMap(elements: ElementMap, rootId: string): [string, Pa
 		heights.set(n.id, h)
 		return h
 	}
-	const edges = new Map<string, MindEdge>()
-	for (const el of elements.values()) if (isMindEdge(el) && el.to.id) edges.set(el.to.id, el)
+	const { edges } = indexOf(elements)
 
 	const place = (parent: { id: string; x: number; y: number; w: number; h: number }, kids: MindNode[], side: 'left' | 'right') => {
 		const total = kids.reduce((s, k) => s + height(k), 0) + GAP_Y * Math.max(0, kids.length - 1)
@@ -248,7 +276,11 @@ export function withBranches(elements: ElementMap, ids: string[]): string[] {
 		if (!isMindNode(el)) continue
 		for (const d of descendants(elements, id)) out.add(d.id)
 	}
-	for (const el of elements.values()) if (isMindEdge(el) && el.to.id && out.has(el.to.id)) out.add(el.id)
+	const { edges } = indexOf(elements)
+	for (const id of [...out]) {
+		const edge = edges.get(id)
+		if (edge) out.add(edge.id)
+	}
 	return [...out]
 }
 

@@ -259,13 +259,17 @@ export class RuleEngine {
 		elements.observe((event, tx) => {
 			// where a new card starts: in the frames added with it, so pasting a frame with its cards isn't "entering"
 			const added = new Set([...event.changes.keys].filter(([, change]) => change.action === 'add').map(([id]) => id))
-			if (added.size) {
-				const addedFrames = framesIn(elements).filter((f) => added.has(f.id))
-				for (const id of added) {
-					const el = elements.get(id)
-					if (isBox(el) && el.type !== 'frame') w.frames.set(id, framesOf(el, addedFrames))
+			if (added.size)
+				try {
+					const addedFrames = framesIn(elements).filter((f) => added.has(f.id))
+					for (const id of added) {
+						const el = elements.get(id)
+						if (isBox(el) && el.type !== 'frame') w.frames.set(id, framesOf(el, addedFrames))
+					}
+				} catch (e) {
+					// an element this version can't read mustn't stop the change from being applied and saved
+					console.error('Rules could not read a change', e)
 				}
-			}
 			const depth = depthOf(tx.origin)
 			if (depth === null) return
 			for (const id of event.keysChanged) w.pending.set(id, depth)
