@@ -23,9 +23,11 @@ interface BoxProps {
 	editing: boolean
 	onText: (id: string, text: string, height?: number) => void
 	onEditEnd: () => void
+	/** Mind map nodes: Tab adds a child, Enter a sibling (Shift Enter is a new line). */
+	onMindKey?: (id: string, key: 'tab' | 'enter') => void
 }
 
-export const BoxView = memo(function BoxView({ el, dark, editing, onText, onEditEnd }: BoxProps) {
+export const BoxView = memo(function BoxView({ el, dark, editing, onText, onEditEnd, onMindKey }: BoxProps) {
 	const inset = textInsets(el)
 	const color = resolveTextColor(el, dark)
 	const justify = el.align === 'left' ? 'flex-start' : el.align === 'right' ? 'flex-end' : 'center'
@@ -96,6 +98,7 @@ export const BoxView = memo(function BoxView({ el, dark, editing, onText, onEdit
 					style={{ ...textStyle, ...box, display: 'block' }}
 					onText={onText}
 					onEditEnd={onEditEnd}
+					onMindKey={onMindKey}
 					inset={inset.top + inset.bottom}
 				/>
 			) : (
@@ -201,21 +204,26 @@ function TextEditor({
 	inset,
 	onText,
 	onEditEnd,
+	onMindKey,
 }: {
 	el: TextBox
 	style: React.CSSProperties
 	inset: number
 	onText: BoxProps['onText']
 	onEditEnd: () => void
+	onMindKey?: BoxProps['onMindKey']
 }) {
 	const ref = useRef<HTMLTextAreaElement>(null)
+	/** Moving on to a new mind map node: this editor goes away, and that isn't a separate end of editing. */
+	const movingOn = useRef(false)
 	const { members } = useBoardEnv()
 	const [mention, setMention] = useState<{ query: string; start: number; index: number; zoom: number } | null>(null)
 	useEffect(() => {
 		const t = ref.current
 		if (!t) return
 		t.style.height = `${t.scrollHeight}px`
-		t.focus()
+		// without scrolling the board: the camera shows what's being edited
+		t.focus({ preventScroll: true })
 		t.setSelectionRange(t.value.length, t.value.length)
 	}, [])
 
@@ -281,12 +289,18 @@ function TextEditor({
 							return
 						}
 					}
+					if (onMindKey && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey))) {
+						e.preventDefault()
+						movingOn.current = true
+						onMindKey(el.id, e.key === 'Tab' ? 'tab' : 'enter')
+						return
+					}
 					if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) {
 						e.preventDefault()
 						onEditEnd()
 					}
 				}}
-				onBlur={onEditEnd}
+				onBlur={() => !movingOn.current && onEditEnd()}
 				onChange={(e) => update(e.currentTarget)}
 				style={{
 					font: 'inherit',

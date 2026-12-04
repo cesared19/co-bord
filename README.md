@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (0.19.0)
+## Features (0.20.0)
 
 ### Boards
 
@@ -41,6 +41,19 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 -  **Videos play inside the board** and **PDFs page inside their block**: click a block to select it, then use its player or page buttons; drag it by its title bar. Playback and the PDF page are per person. The title bar opens the original in a new tab.
 -  Google Drive files play for people who can open them in Google Drive. Uploaded files are visible only to the project's members.
 -  Light, dark or system theme.
+
+### Tables and mind maps
+
+From **Table or mind map** in the toolbar:
+
+-  **Tables**: a grid of text with a header row. Select the table and click a cell to pick it, then type (or press Enter, or double-click) to write in it; **Tab** goes to the next cell and adds a row after the last one, arrows move between cells, Delete clears the cell. A row grows when its text needs room.
+   -  The bar of a selected table inserts rows above or below and columns left or right of the picked cell, deletes them, turns the header row on or off, and sets the text size. For the picked cell it sets a color, bold and alignment.
+   -  Drag the lines between rows or columns to resize them; resizing the table keeps their proportions.
+   -  Cells are found with Ctrl F, mentions in them notify, and they're in PNG and PDF downloads.
+-  **Mind maps**: type the central idea, then **Tab** adds an idea under the selected one and **Enter** one next to it (also while typing; Shift Enter is a new line). The map lays itself out: branches go right and left of the center in turn, each with its own color, and everything below a node stays together.
+   -  The circle beside a node with ideas under it **folds its branch** away (showing how many ideas are hidden) and opens it again.
+   -  Drag an idea onto another to move it, with its branch, under that one; dropped anywhere else it goes back to its place. Dragging the central idea moves the whole map. Deleting an idea deletes its branch.
+   -  Ideas are shapes: change their colors, text and size like any shape.
 
 ### Frames and templates
 
@@ -166,6 +179,8 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 | C | Comment |
 | ← → while presenting | Previous, next frame |
 | Esc while following | Stop following |
+| Tab, Enter on a mind map idea | Add an idea under it, next to it |
+| Tab, arrows, Enter, Delete in a table | Next cell, move, edit, clear the picked cell |
 
 ## Roadmap
 
@@ -178,6 +193,7 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 7. ~~Alignment guides, grid, rotation, resizing several elements and a minimap~~ (0.9.0); ~~comments, version history and synced videos and PDF pages~~ (0.10.0); ~~following and presenting, find and PDF export~~ (0.11.0); ~~groups, locking, drawing and more templates~~ (0.13.0)
 8. ~~Daily SCRUMs with topics and agreements followed up outside Jira~~ (0.17.0); ~~a Jira Kanban board on the board, editable~~ (0.18.0)
 9. ~~Board audio played together, Spotify embeds, and Photoshop and Illustrator files with a preview~~ (0.19.0)
+10. ~~Tables and mind maps~~ (0.20.0)
 
 ## Running it
 

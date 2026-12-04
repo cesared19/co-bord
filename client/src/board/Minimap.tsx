@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { boxCorners, center, type ElementMap, elementBounds, intersects, unionBounds } from './geometry'
+import { hiddenByCollapse } from './mindmap'
 import { type Camera, isBox, type Point, type Rect } from './types'
 import type { Peer } from './useBoardDoc'
 
@@ -87,8 +88,9 @@ export function Minimap({
 		if (!ctx) return canvas
 		ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
 		const muted = dark ? '#64748b' : '#94a3b8'
+		const hidden = hiddenByCollapse(elements)
 		for (const el of [...elements.values()].sort((a, b) => (a.type === 'frame' ? 0 : 1) - (b.type === 'frame' ? 0 : 1))) {
-			if (el.type === 'connector') continue
+			if (el.type === 'connector' || hidden.has(el.id)) continue
 			if (el.type === 'frame') {
 				ctx.globalAlpha = 1
 				const a = toMap(el)
