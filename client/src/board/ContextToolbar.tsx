@@ -896,6 +896,7 @@ function Divider() {
 function Swatch({ color, size = 18 }: { color: string; size?: number }) {
 	const transparent = color === 'transparent'
 	const auto = color === 'auto'
+	const tonal = color === 'tonal'
 	return (
 		<span
 			className="inline-block rounded-full border border-gray-300 dark:border-gray-600"
@@ -906,7 +907,9 @@ function Swatch({ color, size = 18 }: { color: string; size?: number }) {
 					? 'linear-gradient(135deg, transparent 45%, #ef4444 45%, #ef4444 55%, transparent 55%)'
 					: auto
 						? 'linear-gradient(135deg, #1f2937 50%, #f9fafb 50%)'
-						: color,
+						: tonal
+							? 'linear-gradient(135deg, #271d1d 50%, #fcf3f2 50%)'
+							: color,
 			}}
 		/>
 	)
@@ -999,7 +1002,7 @@ function ColorPopover({
 						<button
 							key={c}
 							type="button"
-							title={c === 'auto' ? 'Automatic' : c === 'transparent' ? 'None' : c}
+							title={c === 'auto' ? 'Automatic' : c === 'tonal' ? 'Tonal' : c === 'transparent' ? 'None' : c}
 							className={`rounded-full p-0.5 ${value === c ? 'ring-2 ring-brand-500' : 'hover:ring-2 hover:ring-gray-300'}`}
 							onClick={() => {
 								onPick(c)

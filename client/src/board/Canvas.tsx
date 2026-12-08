@@ -90,6 +90,7 @@ import {
 	unionBounds,
 	withFrameContents,
 	zoomAt,
+	TONAL_FRAME,
 } from './geometry'
 import { RemoteCursors, RemoteSelections } from './Presence'
 import {
@@ -671,7 +672,7 @@ export function Canvas({
 			const r: Rect = 'w' in rect ? rect : { x: rect.x - 400, y: rect.y - 280, w: 800, h: 560 }
 			store.checkpoint()
 			const [id] = store.add([
-				{ type: 'frame', title, fill: 'auto', x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) },
+				{ type: 'frame', title, fill: TONAL_FRAME, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) },
 			])
 			store.checkpoint()
 			setTool('select')

@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (1.2.0)
+## Features (1.2.1)
 
 ### Boards
 
@@ -158,7 +158,8 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 
 ### Look and feel
 
--  Tonal surfaces tinted with the brand crimson instead of gray borders, in light and dark mode, rounder corners and the Google Sans Flex typeface with rounded terminals (served by co-bord, nothing is loaded from Google). Board content (notes, shapes, text) keeps its own look, so downloads and older boards don't change.
+-  Tonal surfaces tinted with the brand crimson instead of gray borders, in light and dark mode, rounder corners and the Google Sans Flex typeface with rounded terminals (served by co-bord, nothing is loaded from Google). Board content keeps its own typeface, so downloads and older boards keep their text sizes.
+-  Frames and sticky notes have rounder corners (also in downloads), and new frames take a tonal color that follows light and dark mode (**Tonal** in the frame colors; frames that already have a color keep it). Flowchart shapes don't change, so a process and a rounded rectangle still look different.
 
 ### Reliability
 
@@ -208,7 +209,7 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 11. ~~Reliability and speed: reconnecting, saves that survive database outages, damaged boards, big boards~~ (0.21.0)
 12. ~~Dailies copied from the day before, topic badges, and templates by role~~ (1.0.0)
 13. ~~TikTok (synced), Instagram and Facebook embeds~~ (1.1.0)
-14. ~~A new look: tonal surfaces, rounder corners and Google Sans Flex~~ (1.2.0)
+14. ~~A new look: tonal surfaces, rounder corners and Google Sans Flex~~ (1.2.0); ~~rounder frames and notes, tonal frames~~ (1.2.1)
 
 ## Running it
 

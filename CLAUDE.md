@@ -1,6 +1,6 @@
 # co-bord
 
-Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospectivas), producto hermano de SparkyTC. La versión 1.1.0 está en `main` (release `v1.1.0`); 1.2.0 (nuevo look and feel) en desarrollo.
+Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospectivas), producto hermano de SparkyTC. La versión 1.2.0 está en `main`; 1.2.1 (marcos y notas con el nuevo look) en desarrollo.
 
 **Repositorio:** https://github.com/cesared19/co-bord.
 
@@ -12,7 +12,7 @@ Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospect
 - **Migraciones:** lista `migrations` en `server/src/db.ts` (versión actual 0.0.10), tabla `schema_migrations`, con `pg_advisory_lock`. Nunca editar una migración publicada: agregar una nueva al final.
 - **Colaboración:** cada tablero es un documento Yjs (nombre = id del tablero, UUID) sincronizado con Hocuspocus 4 (`server/src/collab.ts`, puente entre `@fastify/websocket` y `handleConnection`). Se guarda completo en `boards.document` (debounce 1.5 s, máx. 10 s) y al cerrar. La autenticación usa la cookie de sesión del handshake y rechaza otros orígenes. Los viewers se conectan en solo lectura (`connectionConfig.readOnly`).
 - **Cliente** (`client/`): React 19, React Router 7 (modo librería, `BrowserRouter`), Tailwind 4 (variables `--color-brand-*` en `src/index.css`, modo oscuro con la clase `.dark`), Vite 7.
-- **Look and feel (1.2.0, inspirado en Cheip OS):** en `src/index.css` la escala `gray` de Tailwind está redefinida con neutros teñidos del carmesí (superficies tonales: tarjetas y listas `bg-gray-50`/`dark:bg-gray-900` sin borde, listas agrupadas con `divide-y-2 divide-white`), los `--radius-*` son más grandes (md 10, lg 14, xl 18, 2xl 20 px; botones y campos `rounded-[0.75rem]`), el fondo del tablero es `#fbf3f2` / `#140d0d` y la fuente de la interfaz es Google Sans Flex (`@fontsource-variable/google-sans-flex`, `rond.css`, `font-variation-settings: 'ROND' 100`; OFL-1.1, servida por co-bord). Los botones `secondary` son tonales (`bg-gray-100`). El contenido del tablero (notas, formas, texto, tablas: `FONT` en `ElementView`/`TableView`) no cambia, para que el PNG y los tableros existentes se vean igual. Llamadas con `api()` (`src/lib/api.ts`), sesión en `AuthProvider` (`src/lib/auth.tsx`).
+- **Look and feel (1.2.0, inspirado en Cheip OS):** en `src/index.css` la escala `gray` de Tailwind está redefinida con neutros teñidos del carmesí (superficies tonales: tarjetas y listas `bg-gray-50`/`dark:bg-gray-900` sin borde, listas agrupadas con `divide-y-2 divide-white`), los `--radius-*` son más grandes (md 10, lg 14, xl 18, 2xl 20 px; botones y campos `rounded-[0.75rem]`), el fondo del tablero es `#fbf3f2` / `#140d0d` y la fuente de la interfaz es Google Sans Flex (`@fontsource-variable/google-sans-flex`, `rond.css`, `font-variation-settings: 'ROND' 100`; OFL-1.1, servida por co-bord). Los botones `secondary` son tonales (`bg-gray-100`). El contenido del tablero conserva su fuente (`FONT` en `ElementView`/`TableView`), así el ajuste de texto de los tableros existentes no cambia. Desde 1.2.1 marcos y notas solo cambian cómo se dibujan: `FRAME_RADIUS` (16) y `STICKY_RADIUS` (8) en `geometry.ts`, usados en `ElementView` y `exportPng` (el margen del texto no cambió); `fill: 'tonal'` (`TONAL_FRAME`) es el color de los marcos nuevos (herramienta, plantillas, importar CSV) y `resolveFrameFill`/`frameBorder` lo resuelven por tema; los marcos con otro color lo conservan y en oscuro sus tintes se mezclan con una base cálida (`#241a1a`). Las formas de diagrama no cambian (proceso y rectángulo redondeado deben seguir distinguiéndose). Llamadas con `api()` (`src/lib/api.ts`), sesión en `AuthProvider` (`src/lib/auth.tsx`).
 - **Lienzo propio** (`client/src/board`):
   - Modelo: `Y.Map('elements')`, id → objeto plano (`types.ts`: `shape`, `sticky`, `text`, `media`, `frame`, `connector`; `TextBox` son los que tienen texto, `BoxElement` todos los rectangulares). Cada cambio reemplaza el elemento completo (último gana). Orden por `z`, con los marcos siempre debajo (`drawOrder`).
   - `BoardStore` (`store.ts`): agregar, actualizar, borrar (los conectores enganchados quedan sueltos donde estaban), z-order, clonar. Transacciones con origen `LOCAL`; `Y.UndoManager` solo deshace lo propio; `checkpoint()` separa pasos de deshacer.
@@ -105,7 +105,7 @@ Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospect
 11. ~~Robustez y rendimiento~~ (0.21.0)
 12. ~~Daily copiado del anterior, notas que se vuelven temas al soltarlas, insignias como borde y burbuja, plantillas por rol~~ (1.0.0)
 13. ~~TikTok (sincronizable), Instagram y Facebook embebidos~~ (1.1.0)
-14. ~~Nuevo look and feel: superficies tonales, esquinas más redondeadas y Google Sans Flex~~ (1.2.0)
+14. ~~Nuevo look and feel: superficies tonales, esquinas más redondeadas y Google Sans Flex~~ (1.2.0); ~~marcos y notas más redondeados, marcos tonales~~ (1.2.1)
 
 ## Pendientes conocidos
 

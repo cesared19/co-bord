@@ -1,5 +1,5 @@
 import { newId } from '../lib/id'
-import { type ElementMap, frameContents, withFrameContents } from './geometry'
+import { type ElementMap, frameContents, TONAL_FRAME, withFrameContents } from './geometry'
 import { mediaUrl } from './media'
 import { type BoardElement, type FrameElement, type MediaElement, STICKY_COLORS, type StickyElement } from './types'
 import { uploadAsset } from './upload'
@@ -136,7 +136,7 @@ export function csvToElements(rows: string[][]): { elements: BoardElement[]; not
 	for (const [title, items] of groups) {
 		const rowsIn = Math.ceil(items.length / perRow)
 		const w = GAP + perRow * (NOTE + GAP)
-		const frame: FrameElement = { id: newId(), type: 'frame', z: z++, x, y: 0, w, h: GAP + rowsIn * (NOTE + GAP), title, fill: 'auto' }
+		const frame: FrameElement = { id: newId(), type: 'frame', z: z++, x, y: 0, w, h: GAP + rowsIn * (NOTE + GAP), title, fill: TONAL_FRAME }
 		elements.push(frame)
 		items.forEach((it, i) =>
 			elements.push(note(x + GAP + (i % perRow) * (NOTE + GAP), GAP + Math.floor(i / perRow) * (NOTE + GAP), it.text, it.fill, z++)),
