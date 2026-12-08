@@ -174,7 +174,9 @@ function Content({ el, media, playback, pdfPage }: ContentProps) {
 				title={el.name}
 				loading="lazy"
 				allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-				style={{ width: '100%', height: '100%', border: 0, background: '#121212' }}
+				// light like Spotify's page: with the board's dark color scheme the browser paints the frame white behind
+				// Spotify's rounded card (the white corners); its card has 12 px corners, so the frame clips to them too
+				style={{ width: '100%', height: '100%', border: 0, background: 'transparent', colorScheme: 'light', borderRadius: 12 }}
 			/>
 		)
 	if (embed && (el.kind === 'instagram' || el.kind === 'facebook'))
@@ -191,7 +193,17 @@ function Content({ el, media, playback, pdfPage }: ContentProps) {
 			/>
 		)
 	if (embed && (el.kind === 'youtube' || el.kind === 'vimeo' || el.kind === 'tiktok'))
-		return <SyncedEmbed kind={el.kind} src={embed} title={el.name} state={media.state} update={media.update} handle={playback} />
+		return (
+			<SyncedEmbed
+				kind={el.kind}
+				src={embed}
+				title={el.name}
+				open={openUrl(el)}
+				state={media.state}
+				update={media.update}
+				handle={playback}
+			/>
+		)
 	if (embed)
 		return (
 			<iframe

@@ -96,7 +96,9 @@ export function parseMediaUrl(raw: string): NewMedia | null {
 		if (id && YOUTUBE_ID.test(id)) {
 			const start = youtubeStart(url.searchParams.get('t') ?? url.searchParams.get('start'))
 			const shorts = path.startsWith('/shorts/')
-			return { kind: 'youtube', src: id, name: 'YouTube video', start, ...(shorts ? { w: 315, h: 560 + MEDIA_HEADER } : videoSize) }
+			// a YouTube Music link keeps its address, so Open goes back to YouTube Music
+			const music = url.hostname === 'music.youtube.com' ? { name: 'YouTube Music', href: url.toString() } : { name: 'YouTube video' }
+			return { kind: 'youtube', src: id, start, ...music, ...(shorts ? { w: 315, h: 560 + MEDIA_HEADER } : videoSize) }
 		}
 	}
 
@@ -226,6 +228,7 @@ export function openUrl(el: MediaElement): string | null {
 	const id = encodeURIComponent(el.src)
 	switch (el.kind) {
 		case 'youtube':
+			if (el.href && /^https:\/\/music\.youtube\.com\//.test(el.href)) return el.href
 			return `https://www.youtube.com/watch?v=${id}${el.start ? `&t=${el.start}s` : ''}`
 		case 'drive':
 			return `https://drive.google.com/file/d/${id}/view`
