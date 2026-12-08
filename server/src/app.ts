@@ -11,6 +11,7 @@ import type { Ctx } from './context.js'
 import type { Db } from './db.js'
 import { HttpError } from './errors.js'
 import { assetRoutes } from './routes/assets.js'
+import { mediaRoutes } from './routes/media.js'
 import { authRoutes } from './routes/auth.js'
 import { boardRoutes } from './routes/boards.js'
 import { projectRoutes } from './routes/projects.js'
@@ -67,6 +68,7 @@ export async function buildApp(config: Config, db: Db, opts: { logger?: boolean;
 	versionRoutes(app, ctx)
 	templateRoutes(app, ctx)
 	shareRoutes(app, ctx)
+	mediaRoutes(app, ctx)
 
 	const collab = createCollab(ctx)
 	app.get('/collab', { websocket: true }, (socket, req) => collab.handle(socket, req.raw))

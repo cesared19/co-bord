@@ -61,7 +61,7 @@ import type { Follows } from './follows'
 import { api } from '../lib/api'
 import { download, renderPng } from './exportPng'
 import { ContextToolbar } from './ContextToolbar'
-import { AUDIO_SIZE, DESIGN_SIZE, fitSize, keepsRatio, MEDIA_HEADER, type NewMedia, parseMediaUrl } from './media'
+import { AUDIO_SIZE, DESIGN_SIZE, fitSize, keepsRatio, MEDIA_HEADER, type NewMedia, parseMediaUrl, resolveMediaLink } from './media'
 import { MediaView } from './MediaView'
 import { type AgileBoard, KanbanContext, type KanbanEnv, searchJiraBoards } from './kanban'
 import { JiraIssuePanel, NewJiraIssuePanel } from './JiraIssuePanel'
@@ -872,6 +872,7 @@ export function Canvas({
 						...(m.assetId ? { assetId: m.assetId } : {}),
 						...(m.start ? { start: m.start } : {}),
 						...(m.duration ? { duration: m.duration } : {}),
+						...(m.href ? { href: m.href } : {}),
 						w: m.w,
 						h: m.h,
 						x: Math.round(x),
@@ -887,6 +888,25 @@ export function Canvas({
 			return ids
 		},
 		[readOnly, store, freeSpot],
+	)
+
+	/** A link to embed: short links (vm.tiktok.com, fb.watch…) are followed on the server first. */
+	const insertLink = useCallback(
+		(media: NewMedia, at: Point, exact = false) => {
+			if (!media.resolve) return void insertMedia([media], at, exact)
+			const id = `link-${Math.random()}`
+			setUploads((list) => [...list, { id, name: media.name, progress: 0 }])
+			void resolveMediaLink(boardId, media).then((resolved) => {
+				if (resolved) {
+					insertMedia([resolved], at, exact)
+					setUploads((list) => list.filter((u) => u.id !== id))
+				} else
+					setUploads((list) =>
+						list.map((u) => (u.id === id ? { ...u, error: "This link couldn't be opened. Paste the video's full address." } : u)),
+					)
+			})
+		},
+		[boardId, insertMedia],
 	)
 
 	const insertFiles = useCallback(
@@ -2132,7 +2152,7 @@ export function Canvas({
 			}
 			const media = !/\s/.test(text.trim()) ? parseMediaUrl(text) : null
 			if (media) {
-				insertMedia([media], at)
+				insertLink(media, at)
 				return
 			}
 			store.checkpoint()
@@ -2196,6 +2216,7 @@ export function Canvas({
 		zoomBy,
 		insertFiles,
 		insertMedia,
+		insertLink,
 		insertConfluence,
 		confluence,
 	])
@@ -2278,7 +2299,14 @@ export function Canvas({
 				(el) =>
 					keep.has(el.id) ||
 					(el.type === 'media' &&
-						(el.kind === 'video' || el.kind === 'youtube' || el.kind === 'vimeo' || el.kind === 'drive' || el.kind === 'spotify')) ||
+						(el.kind === 'video' ||
+							el.kind === 'youtube' ||
+							el.kind === 'vimeo' ||
+							el.kind === 'drive' ||
+							el.kind === 'spotify' ||
+							el.kind === 'tiktok' ||
+							el.kind === 'instagram' ||
+							el.kind === 'facebook')) ||
 					intersects(cullRect, roughBounds(el)),
 			)
 		: // the board's size comes right after the first render: drawing everything before it (unculled, at 100%) made
@@ -2355,7 +2383,7 @@ export function Canvas({
 						const files = [...e.dataTransfer.files]
 						if (files.length) return void insertFiles(files, at, true)
 						const media = parseMediaUrl(e.dataTransfer.getData('text/uri-list').split('\n')[0] ?? '')
-						if (media) insertMedia([media], at, true)
+						if (media) insertLink(media, at, true)
 					}}
 					onContextMenu={(e) => e.preventDefault()}
 				>
@@ -3125,7 +3153,7 @@ export function Canvas({
 							}
 							const media = parseMediaUrl(url)
 							if (!media) return 'Paste a web address starting with http:// or https://'
-							insertMedia([media], viewCenter())
+							insertLink(media, viewCenter())
 							return null
 						}}
 						onTemplates={() => setShowTemplates(true)}

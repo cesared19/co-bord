@@ -10,6 +10,10 @@ export interface NewMedia {
 	start?: number
 	assetId?: string
 	duration?: number
+	/** The page the link came from, for "Open" (TikTok). */
+	href?: string
+	/** A short link (vm.tiktok.com, fb.watch…) that the server follows before it can be embedded. */
+	resolve?: string
 	w: number
 	h: number
 }
@@ -33,8 +37,31 @@ export const AUDIO_SIZE = { w: 360, h: 104 + MEDIA_HEADER }
 export const DESIGN_SIZE = { w: 400, h: 300 + MEDIA_HEADER }
 
 const SPOTIFY_SRC = /^(playlist|album|track|episode|show|artist)\/([A-Za-z0-9]{22})$/
+const TIKTOK_ID = /^\d{8,25}$/
+const INSTAGRAM_SRC = /^(p|reel|tv)\/([\w-]{5,64})$/
+/** Vertical videos: TikTok and reels. */
+const verticalSize = { w: 325, h: 578 + MEDIA_HEADER }
 
-/** Recognizes YouTube, Google Drive, Vimeo and Spotify links, and links to images, videos, audio and PDFs; any other web link becomes a link card. */
+/** Facebook addresses of a post, photo or video. */
+const FACEBOOK_ITEM = /^https:\/\/fb\.watch\/|\/(videos|posts|reel|photos?|share)\/|\/(watch|permalink\.php|story\.php|photo\.php)\b/
+
+/** Facebook links that are videos (the others are posts). */
+export const isFacebookVideo = (href: string) => /\/(videos|watch|reel|share\/v|share\/r)\b|^https:\/\/fb\.watch\//.test(href)
+
+/** A Facebook address the plugins can show: facebook.com or fb.watch, https, as typed. */
+function facebookHref(url: URL): string | null {
+	const host = url.hostname.replace(/^(www|m|web|mbasic)\./, '')
+	if (host !== 'facebook.com' && host !== 'fb.com' && host !== 'fb.watch') return null
+	const clean = new URL(`https://${host === 'fb.watch' ? 'fb.watch' : 'www.facebook.com'}${url.pathname}`)
+	// keep only what says which post or video it is
+	for (const key of ['v', 'story_fbid', 'id', 'fbid']) {
+		const value = url.searchParams.get(key)
+		if (value) clean.searchParams.set(key, value)
+	}
+	return clean.toString()
+}
+
+/** Recognizes YouTube, Google Drive, Vimeo, Spotify, TikTok, Instagram and Facebook links, and links to images, videos, audio and PDFs; any other web link becomes a link card. */
 export function parseMediaUrl(raw: string): NewMedia | null {
 	let url: URL
 	try {
@@ -82,6 +109,34 @@ export function parseMediaUrl(raw: string): NewMedia | null {
 		}
 	}
 
+	if (host === 'tiktok.com' || host === 'vm.tiktok.com' || host === 'vt.tiktok.com') {
+		// tiktok.com/@user/video/ID, /v/ID(.html), /embed/v2/ID, /player/v1/ID; short links are followed by the server
+		const m = /^\/(?:@[\w.-]+\/video|v|embed(?:\/v2)?|player\/v1)\/(\d{8,25})/.exec(path)
+		if (m) return { kind: 'tiktok', src: m[1], name: 'TikTok video', href: url.toString(), ...verticalSize }
+		if (host !== 'tiktok.com' || path.startsWith('/t/'))
+			return { kind: 'tiktok', src: '', name: 'TikTok video', resolve: url.toString(), ...verticalSize }
+	}
+
+	if (host === 'instagram.com') {
+		const m = /^\/(?:[\w.]+\/)?(p|reels?|tv)\/([\w-]{5,64})/.exec(path)
+		if (m) {
+			const type = m[1] === 'reels' ? 'reel' : m[1]
+			return type === 'p'
+				? { kind: 'instagram', src: `p/${m[2]}`, name: 'Instagram post', w: 400, h: 620 + MEDIA_HEADER }
+				: { kind: 'instagram', src: `${type}/${m[2]}`, name: 'Instagram reel', w: 400, h: 720 + MEDIA_HEADER }
+		}
+	}
+
+	const fb = facebookHref(url)
+	// a post, photo or video (a page or profile stays a link card)
+	if (fb && FACEBOOK_ITEM.test(fb)) {
+		// share links and fb.watch are followed by the server, to the post or video they stand for
+		const short = /^https:\/\/fb\.watch\//.test(fb) || /\/share\//.test(fb)
+		const video = isFacebookVideo(fb)
+		const size = /\/reel\b|\/share\/r\b/.test(fb) ? verticalSize : video ? videoSize : { w: 500, h: 600 + MEDIA_HEADER }
+		return { kind: 'facebook', src: fb, name: video ? 'Facebook video' : 'Facebook post', ...(short ? { resolve: fb } : {}), ...size }
+	}
+
 	const file = decodeURIComponent(path.split('/').pop() ?? '')
 	const ext = file.split('.').pop()?.toLowerCase() ?? ''
 	const href = url.toString()
@@ -110,7 +165,7 @@ export function mediaUrl(el: MediaElement): string {
 	return `/api/assets/${el.assetId}${guestToken ? `?guest=${encodeURIComponent(guestToken)}` : ''}`
 }
 
-/** Player address for YouTube, Drive and Vimeo, built from the id only. */
+/** Player address for YouTube, Drive, Vimeo, Spotify, TikTok and Instagram, built from the id only; Facebook's plugins from its address. */
 export function embedUrl(el: MediaElement): string | null {
 	const id = encodeURIComponent(el.src)
 	switch (el.kind) {
@@ -124,8 +179,34 @@ export function embedUrl(el: MediaElement): string | null {
 			const m = SPOTIFY_SRC.exec(el.src)
 			return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}` : null
 		}
+		case 'tiktok':
+			// the embed player, which the board controls with messages to play together
+			return TIKTOK_ID.test(el.src)
+				? `https://www.tiktok.com/player/v1/${el.src}?music_info=0&description=0&rel=0&native_context_menu=0&closed_caption=1`
+				: null
+		case 'instagram': {
+			const m = INSTAGRAM_SRC.exec(el.src)
+			return m ? `https://www.instagram.com/${m[1]}/${m[2]}/embed/captioned/` : null
+		}
+		case 'facebook': {
+			// Facebook's own plugins, given the post or video address: always on facebook.com
+			const href = facebookSrc(el.src)
+			if (!href) return null
+			return isFacebookVideo(href)
+				? `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(href)}&show_text=false`
+				: `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(href)}&show_text=true`
+		}
 		default:
 			return null
+	}
+}
+
+/** A stored Facebook address, checked again: only facebook.com and fb.watch. */
+function facebookSrc(src: string): string | null {
+	try {
+		return facebookHref(new URL(src))
+	} catch {
+		return null
 	}
 }
 
@@ -143,6 +224,18 @@ export function openUrl(el: MediaElement): string | null {
 			const m = SPOTIFY_SRC.exec(el.src)
 			return m ? `https://open.spotify.com/${m[1]}/${m[2]}` : null
 		}
+		case 'tiktok':
+			return el.href && /^https:\/\/(www\.|m\.)?tiktok\.com\//.test(el.href)
+				? el.href
+				: TIKTOK_ID.test(el.src)
+					? `https://www.tiktok.com/@/video/${el.src}`
+					: null
+		case 'instagram': {
+			const m = INSTAGRAM_SRC.exec(el.src)
+			return m ? `https://www.instagram.com/${m[1]}/${m[2]}/` : null
+		}
+		case 'facebook':
+			return facebookSrc(el.src)
 		case 'confluence':
 		case 'kanban':
 			return null
@@ -169,6 +262,28 @@ export function fitSize(w: number, h: number, max: number): { w: number; h: numb
 	return { w: Math.max(40, Math.round(w * scale)), h: Math.max(40, Math.round(h * scale)) }
 }
 
-const FREE_SIZE: MediaKind[] = ['link', 'confluence', 'kanban', 'audio', 'spotify']
+const FREE_SIZE: MediaKind[] = ['link', 'confluence', 'kanban', 'audio', 'spotify', 'instagram', 'facebook']
 export const keepsRatio = (el: { type: string; kind?: MediaKind }) =>
 	el.type === 'sticky' || (el.type === 'media' && !FREE_SIZE.includes(el.kind!))
+
+/** Follows a short link (vm.tiktok.com, fb.watch, facebook.com/share/…) on the server, to what it can embed. */
+export async function resolveMediaLink(boardId: string, media: NewMedia): Promise<NewMedia | null> {
+	if (!media.resolve) return media
+	try {
+		const res = await fetch(`/api/boards/${boardId}/media/resolve`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ url: media.resolve }),
+		})
+		if (res.ok) {
+			const { url } = (await res.json()) as { url: string }
+			const resolved = parseMediaUrl(url)
+			if (resolved && !resolved.resolve) return resolved
+		}
+	} catch {
+		/* below */
+	}
+	// Facebook's plugins also take short links; a TikTok one can't be played without its id
+	if (media.kind === 'facebook') return { ...media, resolve: undefined }
+	return null
+}

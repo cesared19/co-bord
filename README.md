@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (1.0.0)
+## Features (1.1.0)
 
 ### Boards
 
@@ -35,6 +35,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 -  **Upload** images (PNG, JPEG, WebP, SVG and animated GIFs), videos (MP4, WebM, Ogg, MOV), audio (MP3, WAV, M4A, AAC, Ogg, FLAC), PDFs and Photoshop or Illustrator files (PSD, AI) from the media button, or **drop** or **paste** them on the board. Several files are laid out side by side; uploads show their progress.
 -  **Embed links** from YouTube (including Shorts and a start time), Google Drive, Vimeo and Spotify (playlists, albums, tracks, episodes and shows), or links to an image, a video, audio or a PDF. Pasting such a link on the board embeds it too; other web links become a link card.
 -  **Board audio**: uploaded audio files are players that play **for everyone on the board**, one at a time. Editors play, pause, jump and go to the previous or next track (the board's audio blocks in reading order: top to bottom, then left to right); when a track ends the next one starts. A bar at the top shows what's playing, with its controls and **Mute for me**. If the browser blocks playing, a click joins in at the same point. Viewers listen along.
+-  **TikTok, Instagram and Facebook**: paste a link to a TikTok video, an Instagram post or reel, or a Facebook post or video (short links like `vm.tiktok.com` and `fb.watch` too) to embed it. **TikTok videos can be synced** like YouTube and Vimeo; Instagram and Facebook give no way to control their players, so each person plays them on their own. Only public posts can be shown, and some browsers' tracking protection or ad blockers may block them.
 -  **Spotify** blocks use Spotify's own player: each person plays them in their own Spotify (Spotify doesn't let other sites control or sync it, nor download its music).
 -  **Photoshop and Illustrator files** show a preview and a **Download** button for the original. The preview is the image Photoshop saves with the file ("Maximize compatibility"), or the artboard of Illustrator files saved with PDF content ("Create PDF Compatible File"); the first editor's browser that shows the file makes it, and the server keeps it. Files without one show a card with their name.
 -  Every block is resized like any element (keeping its proportions from the corners) and can be connected to shapes.
@@ -202,6 +203,7 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 10. ~~Tables and mind maps~~ (0.20.0)
 11. ~~Reliability and speed: reconnecting, saves that survive database outages, damaged boards, big boards~~ (0.21.0)
 12. ~~Dailies copied from the day before, topic badges, and templates by role~~ (1.0.0)
+13. ~~TikTok (synced), Instagram and Facebook embeds~~ (1.1.0)
 
 ## Running it
 

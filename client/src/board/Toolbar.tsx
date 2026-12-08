@@ -369,8 +369,9 @@ function MediaMenu({
 						</div>
 						{error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
 						<p className="text-xs text-gray-500">
-							YouTube, Google Drive, Vimeo or a Spotify playlist, album or track, or a link to an image, a video, audio or a PDF. Drive
-							files play for people who can open them in Google Drive.{confluence ? ' Confluence page addresses show the page.' : ''}
+							YouTube, Google Drive, Vimeo, TikTok, an Instagram or Facebook post or video, or a Spotify playlist, album or track, or a link
+							to an image, a video, audio or a PDF. Drive files play for people who can open them in Google Drive.
+							{confluence ? ' Confluence page addresses show the page.' : ''}
 						</p>
 					</form>
 					{confluence && <ConfluenceSearch picker={confluence} onPicked={() => setOpen(false)} />}
