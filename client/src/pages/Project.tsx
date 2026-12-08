@@ -129,7 +129,7 @@ function Boards({ project }: { project: ProjectInfo }) {
 					{boards.map((b) => (
 						<li
 							key={b.id}
-							className="group relative rounded-xl border border-gray-200 bg-white transition hover:border-brand-400 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-brand-500"
+							className="group relative rounded-xl border border-transparent bg-gray-50 transition hover:border-brand-400 dark:bg-gray-900 dark:hover:border-brand-500"
 						>
 							<Link to={`/boards/${b.id}`} className="block p-5">
 								<div
@@ -314,7 +314,7 @@ function Members({ project }: { project: ProjectInfo }) {
 					<Button type="submit">Add</Button>
 				</form>
 			)}
-			<ul className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
+			<ul className="divide-y-2 divide-white rounded-xl bg-gray-50 dark:divide-gray-950 dark:bg-gray-900">
 				{members.map((m) => (
 					<li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
 						<Avatar name={m.displayName} color={m.color} />

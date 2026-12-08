@@ -4,7 +4,7 @@ Collaborative boards for teams: flowcharts, design documents and retrospectives,
 
 ![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
 
-## Features (1.1.0)
+## Features (1.2.0)
 
 ### Boards
 
@@ -156,6 +156,10 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 -  **Sign-in protection**: after 5 failed sign-ins within 15 minutes for a username, or from an address, sign-ins for it wait 15 minutes. **Users** shows who is locked, and admins can unlock them.
 -  Elements with uploaded files pasted into another project's board bring a copy of the files, so everyone in that project sees them.
 
+### Look and feel
+
+-  Tonal surfaces tinted with the brand crimson instead of gray borders, in light and dark mode, rounder corners and the Google Sans Flex typeface with rounded terminals (served by co-bord, nothing is loaded from Google). Board content (notes, shapes, text) keeps its own look, so downloads and older boards don't change.
+
 ### Reliability
 
 -  **Connection lost**: the header says co-bord is reconnecting and whether changes made meanwhile aren't saved yet; they're sent when the connection is back. Closing the tab before that asks first.
@@ -204,6 +208,7 @@ With Jira connected, put the team's Jira board next to its dailies and work it f
 11. ~~Reliability and speed: reconnecting, saves that survive database outages, damaged boards, big boards~~ (0.21.0)
 12. ~~Dailies copied from the day before, topic badges, and templates by role~~ (1.0.0)
 13. ~~TikTok (synced), Instagram and Facebook embeds~~ (1.1.0)
+14. ~~A new look: tonal surfaces, rounder corners and Google Sans Flex~~ (1.2.0)
 
 ## Running it
 
