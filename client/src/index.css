@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/google-sans-flex/rond.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -14,18 +15,43 @@
 	--color-brand-800: #84162a;
 	--color-brand-900: #701728;
 	--height-app: 100dvh;
+
+	/* Neutrals tinted with the brand crimson (tonal surfaces) */
+	--color-gray-50: #fcf3f2;
+	--color-gray-100: #f7e7e6;
+	--color-gray-200: #ecd8d7;
+	--color-gray-300: #dcc3c2;
+	--color-gray-400: #a8908f;
+	--color-gray-500: #7a6362;
+	--color-gray-600: #5f4c4b;
+	--color-gray-700: #463837;
+	--color-gray-800: #2e2323;
+	--color-gray-900: #1f1616;
+	--color-gray-950: #140d0d;
+
+	/* Rounder corners, halfway between the old look and pills */
+	--radius-xs: 0.1875rem;
+	--radius-sm: 0.375rem;
+	--radius: 0.375rem;
+	--radius-md: 0.625rem;
+	--radius-lg: 0.875rem;
+	--radius-xl: 1.125rem;
+	--radius-2xl: 1.25rem;
+	--radius-3xl: 1.5rem;
+
+	--font-sans: 'Google Sans Flex Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 :root {
-	--board-bg: #f6f7f9;
-	--board-dot: #d4d7dd;
-	--board-fg: #1f2937;
+	--board-bg: #fbf3f2;
+	--board-dot: #e7cfcd;
+	--board-fg: #231919;
 	color-scheme: light;
 }
 .dark {
-	--board-bg: #16181d;
-	--board-dot: #2f333b;
-	--board-fg: #e5e7eb;
+	--board-bg: #140d0d;
+	--board-dot: #3a2c2c;
+	--board-fg: #f1dedd;
 	color-scheme: dark;
 }
 
@@ -37,12 +63,6 @@ body,
 }
 body {
 	@apply bg-white text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100;
-	font-family:
-		Inter,
-		ui-sans-serif,
-		system-ui,
-		-apple-system,
-		'Segoe UI',
-		Roboto,
-		sans-serif;
+	font-family: var(--font-sans);
+	font-variation-settings: 'ROND' 100;
 }

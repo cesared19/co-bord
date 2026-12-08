@@ -12,7 +12,7 @@ function AuthCard({ title, children }: { title: string; children: React.ReactNod
 				<div className="flex justify-center">
 					<Logo className="text-xl" />
 				</div>
-				<div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+				<div className="rounded-2xl bg-gray-50 p-6 dark:bg-gray-900">
 					<h1 className="mb-4 text-lg font-semibold">{title}</h1>
 					{children}
 				</div>

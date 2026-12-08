@@ -59,7 +59,7 @@ export async function renderPng(elements: ElementMap, dark: boolean, ids?: strin
 	canvas.height = Math.ceil(height * scale)
 	const ctx = canvas.getContext('2d')!
 	ctx.scale(scale, scale)
-	ctx.fillStyle = dark ? '#16181d' : '#ffffff'
+	ctx.fillStyle = dark ? '#140d0d' : '#ffffff'
 	ctx.fillRect(0, 0, width, height)
 	ctx.translate(PADDING - bounds.x, PADDING - bounds.y)
 	await document.fonts?.ready
@@ -234,7 +234,7 @@ function drawConnector(
 		ctx.font = `400 14px ${FONT}`
 		const w = ctx.measureText(el.label).width + 12
 		const h = 14 * LINE_HEIGHT + 4
-		ctx.fillStyle = dark ? '#16181d' : '#ffffff'
+		ctx.fillStyle = dark ? '#140d0d' : '#ffffff'
 		ctx.fillRect(g.mid.x - w / 2, g.mid.y - h / 2, w, h)
 		ctx.fillStyle = dark ? '#e5e7eb' : '#1f2937'
 		ctx.textAlign = 'center'

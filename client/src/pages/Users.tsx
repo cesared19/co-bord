@@ -88,7 +88,7 @@ export function Users() {
 			{!users ? (
 				<Spinner />
 			) : (
-				<ul className="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
+				<ul className="divide-y-2 divide-white rounded-xl bg-gray-50 dark:divide-gray-950 dark:bg-gray-900">
 					{users.map((u) => (
 						<li key={u.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
 							<Avatar name={u.displayName} color={u.color} />

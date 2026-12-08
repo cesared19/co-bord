@@ -14,8 +14,7 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const variants: Record<Variant, string> = {
 	primary: 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/50',
-	secondary:
-		'border border-gray-300 bg-white text-gray-800 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800',
+	secondary: 'bg-gray-100 text-gray-900 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700',
 	ghost: 'text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800',
 	danger: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-600/50',
 }
@@ -25,13 +24,13 @@ export function Button({ variant = 'primary', className = '', ...props }: Button
 		<button
 			type="button"
 			{...props}
-			className={`inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed ${variants[variant]} ${className}`}
+			className={`inline-flex items-center justify-center gap-2 rounded-[0.75rem] px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-not-allowed ${variants[variant]} ${className}`}
 		/>
 	)
 }
 
 export const inputClass =
-	'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-600 focus:ring-1 focus:ring-brand-600 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'
+	'w-full rounded-[0.75rem] border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-600 focus:ring-1 focus:ring-brand-600 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100'
 
 export function Field({ label, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
 	const id = useId()

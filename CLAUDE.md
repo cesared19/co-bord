@@ -1,6 +1,6 @@
 # co-bord
 
-Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospectivas), producto hermano de SparkyTC. La versión 1.0.0 está en `main` (release `v1.0.0`); 1.1.0 (TikTok, Instagram y Facebook) en desarrollo.
+Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospectivas), producto hermano de SparkyTC. La versión 1.1.0 está en `main` (release `v1.1.0`); 1.2.0 (nuevo look and feel) en desarrollo.
 
 **Repositorio:** https://github.com/cesared19/co-bord.
 
@@ -11,7 +11,8 @@ Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospect
 - **Servidor** (`server/`): Node 22 + TypeScript (ESM), Fastify 5, PostgreSQL con `pg`. Un solo proceso sirve la API (`/api/*`), el WebSocket de colaboración (`/collab`) y el cliente compilado (`CLIENT_DIR`, con fallback a `index.html`).
 - **Migraciones:** lista `migrations` en `server/src/db.ts` (versión actual 0.0.10), tabla `schema_migrations`, con `pg_advisory_lock`. Nunca editar una migración publicada: agregar una nueva al final.
 - **Colaboración:** cada tablero es un documento Yjs (nombre = id del tablero, UUID) sincronizado con Hocuspocus 4 (`server/src/collab.ts`, puente entre `@fastify/websocket` y `handleConnection`). Se guarda completo en `boards.document` (debounce 1.5 s, máx. 10 s) y al cerrar. La autenticación usa la cookie de sesión del handshake y rechaza otros orígenes. Los viewers se conectan en solo lectura (`connectionConfig.readOnly`).
-- **Cliente** (`client/`): React 19, React Router 7 (modo librería, `BrowserRouter`), Tailwind 4 (variables `--color-brand-*` en `src/index.css`, modo oscuro con la clase `.dark`), Vite 7. Llamadas con `api()` (`src/lib/api.ts`), sesión en `AuthProvider` (`src/lib/auth.tsx`).
+- **Cliente** (`client/`): React 19, React Router 7 (modo librería, `BrowserRouter`), Tailwind 4 (variables `--color-brand-*` en `src/index.css`, modo oscuro con la clase `.dark`), Vite 7.
+- **Look and feel (1.2.0, inspirado en Cheip OS):** en `src/index.css` la escala `gray` de Tailwind está redefinida con neutros teñidos del carmesí (superficies tonales: tarjetas y listas `bg-gray-50`/`dark:bg-gray-900` sin borde, listas agrupadas con `divide-y-2 divide-white`), los `--radius-*` son más grandes (md 10, lg 14, xl 18, 2xl 20 px; botones y campos `rounded-[0.75rem]`), el fondo del tablero es `#fbf3f2` / `#140d0d` y la fuente de la interfaz es Google Sans Flex (`@fontsource-variable/google-sans-flex`, `rond.css`, `font-variation-settings: 'ROND' 100`; OFL-1.1, servida por co-bord). Los botones `secondary` son tonales (`bg-gray-100`). El contenido del tablero (notas, formas, texto, tablas: `FONT` en `ElementView`/`TableView`) no cambia, para que el PNG y los tableros existentes se vean igual. Llamadas con `api()` (`src/lib/api.ts`), sesión en `AuthProvider` (`src/lib/auth.tsx`).
 - **Lienzo propio** (`client/src/board`):
   - Modelo: `Y.Map('elements')`, id → objeto plano (`types.ts`: `shape`, `sticky`, `text`, `media`, `frame`, `connector`; `TextBox` son los que tienen texto, `BoxElement` todos los rectangulares). Cada cambio reemplaza el elemento completo (último gana). Orden por `z`, con los marcos siempre debajo (`drawOrder`).
   - `BoardStore` (`store.ts`): agregar, actualizar, borrar (los conectores enganchados quedan sueltos donde estaban), z-order, clonar. Transacciones con origen `LOCAL`; `Y.UndoManager` solo deshace lo propio; `checkpoint()` separa pasos de deshacer.
@@ -69,7 +70,7 @@ Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospect
 ## Decisiones tomadas
 
 - App separada de SparkyTC, en su propio repositorio.
-- Licencia: propietaria, todos los derechos reservados (`LICENSE`, `"license": "UNLICENSED"` en los package.json). Revisar que las dependencias nuevas sigan siendo de licencia permisiva (MIT, Apache 2.0, BSD, ISC).
+- Licencia: propietaria, todos los derechos reservados (`LICENSE`, `"license": "UNLICENSED"` en los package.json). Revisar que las dependencias nuevas sigan siendo de licencia permisiva (MIT, Apache 2.0, BSD, ISC; para fuentes, OFL-1.1).
 - Cuentas propias (admin inicial desde `/setup`; los admins crean usuarios y proyectos). Roles por proyecto: owner, editor, viewer; los admins actúan como owner en todo. Proyectos ajenos responden 404.
 - Vínculo con SparkyTC (desde 0.4.0): **solo con un token por proyecto** de la API de integración de SparkyTC 2.2.0 (`/api/integration/v1`). No compartir sesiones ni usuarios con SparkyTC. Solo los admins conectan un proyecto (dirección de la API, dirección pública para los enlaces y token, en `projects.sparkytc_*`; el token cifrado con `SecretBox`, AES-256-GCM, clave `ENCRYPTION_KEY` o `DATA_DIR/encryption.key`). Los miembros leen a través de co-bord (`routes/sparkytc.ts`, caché de 15 s), nunca con el token. En el mismo servidor, co-bord se une a la red de Docker de SparkyTC con `docker-compose.sparkytc.yml` y usa `http://backend-service:8080`.
 - Cobertura: un paso es una forma o nota con texto; está cubierto si tiene al menos un caso, sección o plan vinculado.
@@ -104,6 +105,7 @@ Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospect
 11. ~~Robustez y rendimiento~~ (0.21.0)
 12. ~~Daily copiado del anterior, notas que se vuelven temas al soltarlas, insignias como borde y burbuja, plantillas por rol~~ (1.0.0)
 13. ~~TikTok (sincronizable), Instagram y Facebook embebidos~~ (1.1.0)
+14. ~~Nuevo look and feel: superficies tonales, esquinas más redondeadas y Google Sans Flex~~ (1.2.0)
 
 ## Pendientes conocidos
 

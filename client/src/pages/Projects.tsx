@@ -57,7 +57,7 @@ export function Projects() {
 						<li key={p.id}>
 							<Link
 								to={`/projects/${p.id}`}
-								className="block h-full rounded-xl border border-gray-200 bg-white p-5 transition hover:border-brand-400 hover:shadow-sm dark:border-gray-800 dark:bg-gray-900 dark:hover:border-brand-500"
+								className="block h-full rounded-xl border border-transparent bg-gray-50 p-5 transition hover:border-brand-400 dark:bg-gray-900 dark:hover:border-brand-500"
 							>
 								<div className="flex items-start justify-between gap-2">
 									<h2 className="font-semibold">{p.name}</h2>
