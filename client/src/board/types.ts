@@ -132,13 +132,17 @@ export type MediaKind =
 	| 'drive'
 	| 'vimeo'
 	| 'spotify'
+	| 'tiktok'
+	| 'instagram'
+	| 'facebook'
 	| 'link'
 	| 'confluence'
 	| 'kanban'
 
 /**
  * Embedded content shown as a resizable block. Uploads keep `assetId` (served at /api/assets/:id);
- * YouTube, Drive and Vimeo keep the video id in `src`, Spotify `type/id` (playlist, album, track, episode or show), Confluence pages their page id (read through the project's
+ * YouTube, Drive, Vimeo and TikTok keep the video id in `src`, Spotify `type/id` (playlist, album, track, episode or show),
+ * Instagram `p/code` or `reel/code`, Facebook the post's or video's address (shown through Facebook's plugins), Confluence pages their page id (read through the project's
  * connection), Kanban blocks the id of a Jira board (read the same way, with an optional JQL filter in `jql`); the
  * other kinds keep a URL.
  */
@@ -154,6 +158,8 @@ export interface MediaElement extends Box {
 	jql?: string
 	/** Audio: length in seconds, read when it was uploaded. */
 	duration?: number
+	/** TikTok: the page the video was linked from, for "Open". */
+	href?: string
 }
 
 /**

@@ -27,6 +27,8 @@ export interface Config {
 	versionEveryMs?: number
 	/** How often boards whose save failed are saved again (tests make it short). */
 	saveRetryMs?: number
+	/** Fetch for following short media links (tests use a fake one). */
+	mediaFetch?: typeof fetch
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

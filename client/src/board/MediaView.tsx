@@ -1,5 +1,8 @@
 import {
 	BookOpen,
+	Camera,
+	Clapperboard,
+	ThumbsUp,
 	Columns3,
 	ChevronLeft,
 	ChevronRight,
@@ -38,6 +41,9 @@ const icons: Record<MediaKind, typeof Film> = {
 	drive: Film,
 	vimeo: PlaySquare,
 	spotify: ListMusic,
+	tiktok: Clapperboard,
+	instagram: Camera,
+	facebook: ThumbsUp,
 	link: Globe,
 	confluence: BookOpen,
 	kanban: Columns3,
@@ -55,7 +61,7 @@ export const MediaView = memo(function MediaView({ el, active, dark }: Props) {
 	const media = useMediaState(el.id)
 	const playback = useRef<PlaybackHandle>(null)
 	const pdfPage = useRef(1)
-	const syncable = el.kind === 'video' || el.kind === 'youtube' || el.kind === 'vimeo' || el.kind === 'pdf'
+	const syncable = el.kind === 'video' || el.kind === 'youtube' || el.kind === 'vimeo' || el.kind === 'tiktok' || el.kind === 'pdf'
 	const synced = !!media.state?.sync
 	const toggleSync = () => {
 		if (synced) return media.update({ sync: false })
@@ -171,7 +177,20 @@ function Content({ el, media, playback, pdfPage }: ContentProps) {
 				style={{ width: '100%', height: '100%', border: 0, background: '#121212' }}
 			/>
 		)
-	if (embed && (el.kind === 'youtube' || el.kind === 'vimeo'))
+	if (embed && (el.kind === 'instagram' || el.kind === 'facebook'))
+		return (
+			// each person plays these on their own: Instagram's and Facebook's players can't be controlled from here
+			<iframe
+				src={embed}
+				title={el.name}
+				loading="lazy"
+				allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share"
+				allowFullScreen
+				referrerPolicy="strict-origin-when-cross-origin"
+				style={{ width: '100%', height: '100%', border: 0, background: '#ffffff' }}
+			/>
+		)
+	if (embed && (el.kind === 'youtube' || el.kind === 'vimeo' || el.kind === 'tiktok'))
 		return <SyncedEmbed kind={el.kind} src={embed} title={el.name} state={media.state} update={media.update} handle={playback} />
 	if (embed)
 		return (

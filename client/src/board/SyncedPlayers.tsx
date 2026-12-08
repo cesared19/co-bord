@@ -130,13 +130,19 @@ export function SyncedVideo({ src, ...sync }: SyncProps & { src: string }) {
 	)
 }
 
-const ORIGINS = { youtube: 'https://www.youtube-nocookie.com', vimeo: 'https://player.vimeo.com' }
+const ORIGINS = { youtube: 'https://www.youtube-nocookie.com', vimeo: 'https://player.vimeo.com', tiktok: 'https://www.tiktok.com' }
 
 /**
- * A YouTube or Vimeo player, controlled through the providers' message APIs (YouTube's widget API with
- * enablejsapi, Vimeo's player API), so no third-party script is loaded.
+ * A YouTube, Vimeo or TikTok player, controlled through the providers' message APIs (YouTube's widget API with
+ * enablejsapi, Vimeo's player API, TikTok's embed player messages marked `x-tiktok-player`), so no third-party
+ * script is loaded.
  */
-export function SyncedEmbed({ kind, src, title, ...sync }: SyncProps & { kind: 'youtube' | 'vimeo'; src: string; title: string }) {
+export function SyncedEmbed({
+	kind,
+	src,
+	title,
+	...sync
+}: SyncProps & { kind: 'youtube' | 'vimeo' | 'tiktok'; src: string; title: string }) {
 	const ref = useRef<HTMLIFrameElement>(null)
 	const last = useRef<{ playing: boolean; time: number; at: number }>({ playing: false, time: 0, at: Date.now() })
 	const [controls, setControls] = useState<Controls | null>(null)
@@ -145,7 +151,9 @@ export function SyncedEmbed({ kind, src, title, ...sync }: SyncProps & { kind: '
 	const url =
 		kind === 'youtube'
 			? `${src}${src.includes('?') ? '&' : '?'}enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`
-			: `${src}${src.includes('?') ? '&' : '?'}api=1`
+			: kind === 'vimeo'
+				? `${src}${src.includes('?') ? '&' : '?'}api=1`
+				: src
 
 	useEffect(() => {
 		const frame = ref.current
@@ -160,6 +168,8 @@ export function SyncedEmbed({ kind, src, title, ...sync }: SyncProps & { kind: '
 			last.current = { playing, time, at: Date.now() }
 		}
 		const ytCommand = (func: string, args: unknown[] = []) => post({ event: 'command', func, args, id: 1, channel: 'widget' })
+		// TikTok's player takes plain objects, marked as its own
+		const ttCommand = (type: string, value?: unknown) => frame.contentWindow?.postMessage({ type, value, 'x-tiktok-player': true }, origin)
 
 		const onMessage = (e: MessageEvent) => {
 			if (e.source !== frame.contentWindow || e.origin !== origin) return
@@ -169,7 +179,23 @@ export function SyncedEmbed({ kind, src, title, ...sync }: SyncProps & { kind: '
 			} catch {
 				return
 			}
-			if (kind === 'youtube') {
+			if (kind === 'tiktok') {
+				if (!data['x-tiktok-player']) return
+				// any message says the player is there (some don't send onPlayerReady first)
+				setControls((c) => c ?? ttControls)
+				const value = data.value as { currentTime?: number } | number | undefined
+				if (data.type === 'onCurrentTime' && value && typeof value === 'object' && typeof value.currentTime === 'number') {
+					const before = now()
+					set(last.current.playing, value.currentTime)
+					// a jump that isn't playing on is a seek
+					if (Math.abs(value.currentTime - before.time) > 2) reportRef.current(now())
+				}
+				// 1 playing, 2 paused, 0 ended
+				if (data.type === 'onStateChange' && (value === 0 || value === 1 || value === 2)) {
+					set(value === 1, now().time)
+					reportRef.current(now())
+				}
+			} else if (kind === 'youtube') {
 				const info = data.info as { currentTime?: number; playerState?: number } | number | undefined
 				if (data.event === 'onReady' || data.event === 'initialDelivery') setControls(ytControls)
 				if (data.event === 'infoDelivery' && info && typeof info === 'object') {
@@ -204,6 +230,15 @@ export function SyncedEmbed({ kind, src, title, ...sync }: SyncProps & { kind: '
 			pause: () => ytCommand('pauseVideo'),
 			seek: (t) => {
 				ytCommand('seekTo', [t, true])
+				set(last.current.playing, t)
+			},
+			current: now,
+		}
+		const ttControls: Controls = {
+			play: () => ttCommand('play'),
+			pause: () => ttCommand('pause'),
+			seek: (t) => {
+				ttCommand('seekTo', t)
 				set(last.current.playing, t)
 			},
 			current: now,
