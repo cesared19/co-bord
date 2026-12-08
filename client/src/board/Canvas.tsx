@@ -61,7 +61,17 @@ import type { Follows } from './follows'
 import { api } from '../lib/api'
 import { download, renderPng } from './exportPng'
 import { ContextToolbar } from './ContextToolbar'
-import { AUDIO_SIZE, DESIGN_SIZE, fitSize, keepsRatio, MEDIA_HEADER, type NewMedia, parseMediaUrl, resolveMediaLink } from './media'
+import {
+	AUDIO_SIZE,
+	DESIGN_SIZE,
+	embedCodeUrl,
+	fitSize,
+	keepsRatio,
+	MEDIA_HEADER,
+	type NewMedia,
+	parseMediaUrl,
+	resolveMediaLink,
+} from './media'
 import { MediaView } from './MediaView'
 import { type AgileBoard, KanbanContext, type KanbanEnv, searchJiraBoards } from './kanban'
 import { JiraIssuePanel, NewJiraIssuePanel } from './JiraIssuePanel'
@@ -2151,7 +2161,8 @@ export function Canvas({
 				void insertConfluence(pageId, at)
 				return
 			}
-			const media = !/\s/.test(text.trim()) ? parseMediaUrl(text) : null
+			const link = embedCodeUrl(text) ?? text
+			const media = !/\s/.test(link.trim()) ? parseMediaUrl(link) : null
 			if (media) {
 				insertLink(media, at)
 				return
@@ -3152,7 +3163,7 @@ export function Canvas({
 								void insertConfluence(pageId, viewCenter())
 								return null
 							}
-							const media = parseMediaUrl(url)
+							const media = parseMediaUrl(embedCodeUrl(url) ?? url)
 							if (!media) return 'Paste a web address starting with http:// or https://'
 							insertLink(media, viewCenter())
 							return null

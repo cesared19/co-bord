@@ -61,6 +61,18 @@ function facebookHref(url: URL): string | null {
 	return clean.toString()
 }
 
+/**
+ * The address inside an embed code a site gives to share (TikTok's, YouTube's, Spotify's… `<iframe src="…">`,
+ * or TikTok's `<blockquote cite="…">`), so pasting the code works like pasting the link. Only the address is
+ * kept: it still has to be one parseMediaUrl recognizes, never an iframe to anywhere.
+ */
+export function embedCodeUrl(text: string): string | null {
+	const code = text.trim()
+	if (!/^<(iframe|blockquote)\b/i.test(code)) return null
+	const m = /\b(?:src|cite)\s*=\s*["']([^"']+)["']/i.exec(code)
+	return m ? m[1].replace(/&amp;/g, '&') : null
+}
+
 /** Recognizes YouTube, Google Drive, Vimeo, Spotify, TikTok, Instagram and Facebook links, and links to images, videos, audio and PDFs; any other web link becomes a link card. */
 export function parseMediaUrl(raw: string): NewMedia | null {
 	let url: URL
@@ -180,10 +192,9 @@ export function embedUrl(el: MediaElement): string | null {
 			return m ? `https://open.spotify.com/embed/${m[1]}/${m[2]}` : null
 		}
 		case 'tiktok':
-			// the embed player, which the board controls with messages to play together
-			return TIKTOK_ID.test(el.src)
-				? `https://www.tiktok.com/player/v1/${el.src}?music_info=0&description=0&rel=0&native_context_menu=0&closed_caption=1`
-				: null
+			// the embed player, which the board controls with messages to play together; the same options as the
+			// embed code TikTok gives when sharing (without them TikTok may show "Watch this video on TikTok" instead)
+			return TIKTOK_ID.test(el.src) ? `https://www.tiktok.com/player/v1/${el.src}?embed_from=webapp_share&music_info=1&description=1` : null
 		case 'instagram': {
 			const m = INSTAGRAM_SRC.exec(el.src)
 			return m ? `https://www.instagram.com/${m[1]}/${m[2]}/embed/captioned/` : null
