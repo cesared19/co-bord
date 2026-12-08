@@ -1,8 +1,33 @@
-# co-bord
+<p align="center">
+  <img src="documentation/assets/banner.jpg" alt="co-bord: a team daily with topics and a teammate's cursor on a laptop, and the daily follow-up on a phone in dark mode" width="100%">
+</p>
 
-Collaborative boards for teams: flowcharts, design documents and retrospectives, with everyone's cursor and changes live on the same board.
+<p align="center">
+  <a href="#features-121"><b>Features</b></a> ·
+  <a href="#running-it"><b>Running it</b></a> ·
+  <a href="#connecting-to-sparkytc-on-the-same-server">SparkyTC</a> ·
+  <a href="#keyboard-shortcuts">Keyboard shortcuts</a> ·
+  <a href="https://github.com/cesared19/co-bord/releases/latest"><b>Latest release</b></a>
+</p>
 
-![A board with a login flowchart, a sticky note and a teammate's cursor](./documentation/assets/board.png)
+**Boards your whole team works on, live.** co-bord is a collaborative canvas for flowcharts, dailies, retrospectives and design documents, with everyone's cursor and changes on the same board, test coverage from SparkyTC and Jira right on the cards.
+
+<p align="center">
+  <img src="documentation/assets/daily-light.jpg" width="49%" alt="A team daily with yesterday's and today's notes, topics and agreements, the Daily follow-up panel and a teammate's cursor">
+  <img src="documentation/assets/flow-dark.jpg" width="49%" alt="A checkout flowchart with a decision, in dark mode">
+</p>
+<p align="center">
+  <img src="documentation/assets/retro-light.jpg" width="49%" alt="A Start, Stop, Continue retrospective with sticky notes">
+  <img src="documentation/assets/mindmap-dark.jpg" width="49%" alt="A mind map of release ideas, in dark mode">
+</p>
+
+## What you get
+
+- **Live together.** Cursors, selections and changes as they happen; follow a teammate or present to everyone, and comment on anything.
+- **Dailies that carry over.** Start today's daily from yesterday's, with topics and agreements followed up outside Jira, owners and due dates.
+- **Flows that become tests.** Draw the flow, then generate one SparkyTC test case per path and see each step's latest result on the board.
+- **Everything on the canvas.** Notes, shapes, connectors, tables, mind maps, drawing, images, PDFs, videos played together, Jira Kanban boards and Confluence pages.
+- **Yours.** Self-hosted with Docker, your own accounts and projects, light and dark mode, and it works on phones and tablets.
 
 ## Features (1.2.1)
 
