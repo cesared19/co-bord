@@ -314,8 +314,20 @@ export const SHAPES: { kind: ShapeKind; label: string }[] = [
 
 export const isFrame = (el: BoardElement | undefined): el is FrameElement => el?.type === 'frame'
 
-/** Light tints for frames; 'auto' follows the theme. */
-export const FRAME_COLORS = ['auto', '#f8fafc', '#fef2f2', '#fff7ed', '#fefce8', '#f0fdf4', '#ecfeff', '#eff6ff', '#f5f3ff', '#fdf2f8']
+/** Light tints for frames; 'tonal' (the default) and 'auto' follow the theme. */
+export const FRAME_COLORS = [
+	'tonal',
+	'auto',
+	'#f8fafc',
+	'#fef2f2',
+	'#fff7ed',
+	'#fefce8',
+	'#f0fdf4',
+	'#ecfeff',
+	'#eff6ff',
+	'#f5f3ff',
+	'#fdf2f8',
+]
 
 const layer = (el: BoardElement) => (el.type === 'frame' ? 0 : el.type === 'draw' && el.highlighter ? 1 : 2)
 /** Frames first, then highlighter strokes, then everything else, each by z. */

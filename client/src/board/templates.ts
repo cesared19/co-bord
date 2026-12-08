@@ -1,3 +1,4 @@
+import { TONAL_FRAME } from './geometry'
 import { newId } from '../lib/id'
 import { newChild, newMindMap, layoutMindMap, withPatches } from './mindmap'
 import { newTable } from './table'
@@ -34,7 +35,7 @@ export interface Template {
 let z = 0
 const base = () => ({ id: newId(), z: ++z })
 
-function frame(x: number, y: number, w: number, h: number, title: string, fill = 'auto'): FrameElement {
+function frame(x: number, y: number, w: number, h: number, title: string, fill = TONAL_FRAME): FrameElement {
 	return { ...base(), type: 'frame', x, y, w, h, title, fill }
 }
 

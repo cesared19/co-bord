@@ -4,8 +4,10 @@ import {
 	arrowHead,
 	connectorGeometry,
 	type ElementMap,
+	FRAME_RADIUS,
 	frameBorder,
 	resolveFrameFill,
+	STICKY_RADIUS,
 	resolveStroke,
 	resolveTextColor,
 	shapePath,
@@ -89,7 +91,7 @@ export const BoxView = memo(function BoxView({ el, dark, editing, onText, onEdit
 						position: 'absolute',
 						inset: 0,
 						background: el.fill,
-						borderRadius: 3,
+						borderRadius: STICKY_RADIUS,
 						boxShadow: '0 1px 2px rgb(0 0 0 / .12), 0 6px 14px -6px rgb(0 0 0 / .25)',
 					}}
 				/>
@@ -506,8 +508,8 @@ export const FrameView = memo(function FrameView({
 					width: el.w,
 					height: el.h,
 					background: resolveFrameFill(el.fill, dark),
-					border: `${border}px solid ${frameBorder(dark)}`,
-					borderRadius: 6,
+					border: `${border}px solid ${frameBorder(dark, el.fill)}`,
+					borderRadius: FRAME_RADIUS,
 					pointerEvents: 'none',
 				}}
 			/>

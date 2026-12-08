@@ -580,14 +580,23 @@ export function withFrameContents(ids: string[], elements: ElementMap): string[]
 	return [...result]
 }
 
+/** Corner radius of frames and sticky notes, on screen and in downloads (only how they are drawn). */
+export const FRAME_RADIUS = 16
+export const STICKY_RADIUS = 8
+
+/** 'tonal' is the default of new frames (1.2.1): the brand-tinted surface of each theme. */
+export const TONAL_FRAME = 'tonal'
+
 /** Frame tints are light; in dark mode they are mixed into the dark panel color so they stay a hint. */
 export function resolveFrameFill(fill: string, dark: boolean): string {
+	if (fill === TONAL_FRAME) return dark ? '#271d1d' : '#fcf3f2'
 	if (!dark) return fill === 'auto' ? '#ffffff' : fill
-	const panel = [0x1f, 0x23, 0x29]
+	const panel = [0x24, 0x1a, 0x1a]
 	const m = /^#([0-9a-f]{6})$/i.exec(fill)
-	if (!m) return '#1f2329'
+	if (!m) return '#241a1a'
 	const n = Number.parseInt(m[1], 16)
 	const mixed = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c, i) => Math.round(panel[i] * 0.86 + c * 0.14))
 	return `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`
 }
-export const frameBorder = (dark: boolean) => (dark ? '#3a3f47' : '#d6d9de')
+export const frameBorder = (dark: boolean, fill?: string) =>
+	fill === TONAL_FRAME ? (dark ? '#3a2c2c' : '#ecd8d7') : dark ? '#3d3131' : '#dcd2d1'

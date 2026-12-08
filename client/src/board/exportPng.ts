@@ -6,8 +6,10 @@ import {
 	connectorGeometry,
 	elementBounds,
 	type ElementMap,
+	FRAME_RADIUS,
 	frameBorder,
 	resolveFrameFill,
+	STICKY_RADIUS,
 	resolveStroke,
 	resolveTextColor,
 	shapePath,
@@ -119,7 +121,9 @@ function drawBox(ctx: CanvasRenderingContext2D, el: TextBox, dark: boolean) {
 		ctx.shadowBlur = 10
 		ctx.shadowOffsetY = 3
 		ctx.fillStyle = el.fill
-		ctx.fillRect(0, 0, el.w, el.h)
+		ctx.beginPath()
+		ctx.roundRect(0, 0, el.w, el.h, STICKY_RADIUS)
+		ctx.fill()
 		ctx.restore()
 	}
 	if (el.text) {
@@ -250,10 +254,10 @@ const FRAME_TITLE = 28
 function drawFrame(ctx: CanvasRenderingContext2D, el: FrameElement, dark: boolean) {
 	ctx.save()
 	ctx.beginPath()
-	ctx.roundRect(el.x, el.y, el.w, el.h, 6)
+	ctx.roundRect(el.x, el.y, el.w, el.h, FRAME_RADIUS)
 	ctx.fillStyle = resolveFrameFill(el.fill, dark)
 	ctx.fill()
-	ctx.strokeStyle = frameBorder(dark)
+	ctx.strokeStyle = frameBorder(dark, el.fill)
 	ctx.lineWidth = 1
 	ctx.stroke()
 	ctx.font = `600 16px ${FONT}`
