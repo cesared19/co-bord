@@ -87,6 +87,7 @@ Tableros colaborativos en tiempo real (flujos, documentos de diseño, retrospect
 - **Cambios de interfaz:** pruébalos de punta a punta con Playwright contra el build de producción servido por el servidor (`CLIENT_DIR=../client/dist`), con dos usuarios a la vez para lo colaborativo, en modo oscuro y a 390 px y 820 px.
 - **Formato:** Prettier (`.prettierrc.json`: tabs, comillas simples, sin punto y coma, ancho 140): `npx prettier --write "server/src/**/*.ts" "client/src/**/*.{ts,tsx}"`.
 - **Flujo de trabajo:** un PR por versión. El usuario decide cuándo abrir y cuándo fusionar el PR.
+- **README:** portada al estilo de Cheip OS (banner, enlaces centrados, galería y "What you get") con imágenes en `documentation/assets` (`banner.jpg` y capturas JPEG a 2x de un proyecto de ejemplo "Mobile app" tomadas con Playwright del build de producción). Si la interfaz cambia mucho, rehacerlas igual.
 - **Versionado:** `version` en `server/package.json`, `client/package.json` y sus `package-lock.json`, y el README.
 - **Al recibir una lista de trabajo:** proponer un orden (bugs primero) y preguntar lo que no quede claro antes de empezar.
 
