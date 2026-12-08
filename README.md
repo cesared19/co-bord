@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="#features-121"><b>Features</b></a> ·
+  <a href="#features-122"><b>Features</b></a> ·
   <a href="#running-it"><b>Running it</b></a> ·
   <a href="#connecting-to-sparkytc-on-the-same-server">SparkyTC</a> ·
   <a href="#keyboard-shortcuts">Keyboard shortcuts</a> ·
@@ -29,7 +29,7 @@
 - **Everything on the canvas.** Notes, shapes, connectors, tables, mind maps, drawing, images, PDFs, videos played together, Jira Kanban boards and Confluence pages.
 - **Yours.** Self-hosted with Docker, your own accounts and projects, light and dark mode, and it works on phones and tablets.
 
-## Features (1.2.1)
+## Features (1.2.2)
 
 ### Boards
 
@@ -58,9 +58,9 @@
 ### Images, videos, audio and files
 
 -  **Upload** images (PNG, JPEG, WebP, SVG and animated GIFs), videos (MP4, WebM, Ogg, MOV), audio (MP3, WAV, M4A, AAC, Ogg, FLAC), PDFs and Photoshop or Illustrator files (PSD, AI) from the media button, or **drop** or **paste** them on the board. Several files are laid out side by side; uploads show their progress.
--  **Embed links** from YouTube (including Shorts and a start time), Google Drive, Vimeo and Spotify (playlists, albums, tracks, episodes and shows), or links to an image, a video, audio or a PDF. Pasting such a link on the board embeds it too; other web links become a link card.
+-  **Embed links** from YouTube (including Shorts, YouTube Music and a start time), Google Drive, Vimeo and Spotify (playlists, albums, tracks, episodes and shows), or links to an image, a video, audio or a PDF. Pasting such a link on the board embeds it too; other web links become a link card. When YouTube won't play something outside its site (many YouTube Music songs), the block says so and offers to open it on YouTube or YouTube Music. Spotify's player has no volume control of its own: use your device's volume.
 -  **Board audio**: uploaded audio files are players that play **for everyone on the board**, one at a time. Editors play, pause, jump and go to the previous or next track (the board's audio blocks in reading order: top to bottom, then left to right); when a track ends the next one starts. A bar at the top shows what's playing, with its controls and **Mute for me**. If the browser blocks playing, a click joins in at the same point. Viewers listen along.
--  **TikTok, Instagram and Facebook**: paste a link to a TikTok video, an Instagram post or reel, or a Facebook post or video (short links like `vm.tiktok.com` and `fb.watch` too) to embed it. **TikTok videos can be synced** like YouTube and Vimeo; Instagram and Facebook give no way to control their players, so each person plays them on their own. Only public posts can be shown, and some browsers' tracking protection or ad blockers may block them.
+-  **TikTok, Instagram and Facebook**: paste a link to a TikTok video, an Instagram post or reel, or a Facebook post or video (short links like `vm.tiktok.com` and `fb.watch` too) to embed it. The embed code a site gives to share (TikTok's, YouTube's, Spotify's… `<iframe>`) works too: co-bord takes the address from it. **TikTok videos can be synced** like YouTube and Vimeo; Instagram and Facebook give no way to control their players, so each person plays them on their own. Only public posts can be shown, and some browsers' tracking protection or ad blockers may block them.
 -  **Spotify** blocks use Spotify's own player: each person plays them in their own Spotify (Spotify doesn't let other sites control or sync it, nor download its music).
 -  **Photoshop and Illustrator files** show a preview and a **Download** button for the original. The preview is the image Photoshop saves with the file ("Maximize compatibility"), or the artboard of Illustrator files saved with PDF content ("Create PDF Compatible File"); the first editor's browser that shows the file makes it, and the server keeps it. Files without one show a card with their name.
 -  Every block is resized like any element (keeping its proportions from the corners) and can be connected to shapes.

@@ -94,6 +94,36 @@ function JoinOverlay({ by, onJoin }: { by: string; onJoin: () => void }) {
 	)
 }
 
+/** What YouTube said instead of playing, in words, with the way to watch it on YouTube. */
+function Unavailable({ code, open }: { code: number; open?: string | null }) {
+	const music = !!open && open.startsWith('https://music.youtube.com/')
+	const reason =
+		code === 101 || code === 150
+			? music
+				? "This song can only be played on YouTube Music: its owner doesn't allow it on other sites."
+				: "Its owner doesn't allow playing it on other sites."
+			: code === 100
+				? 'It was removed or is private.'
+				: "YouTube couldn't play it here."
+	return (
+		<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gray-950/90 p-4 text-center text-sm text-white">
+			<p className="font-semibold">This video can't be played on the board</p>
+			<p className="max-w-xs text-gray-300">{reason}</p>
+			{open && (
+				<a
+					href={open}
+					target="_blank"
+					rel="noreferrer noopener"
+					data-interactive
+					className="rounded-[0.75rem] bg-brand-600 px-3.5 py-2 font-medium text-white hover:bg-brand-700"
+				>
+					{music ? 'Open in YouTube Music' : 'Open on YouTube'}
+				</a>
+			)}
+		</div>
+	)
+}
+
 /** An uploaded video. */
 export function SyncedVideo({ src, ...sync }: SyncProps & { src: string }) {
 	const ref = useRef<HTMLVideoElement>(null)
@@ -141,9 +171,12 @@ export function SyncedEmbed({
 	kind,
 	src,
 	title,
+	open,
 	...sync
-}: SyncProps & { kind: 'youtube' | 'vimeo' | 'tiktok'; src: string; title: string }) {
+}: SyncProps & { kind: 'youtube' | 'vimeo' | 'tiktok'; src: string; title: string; open?: string | null }) {
 	const ref = useRef<HTMLIFrameElement>(null)
+	// YouTube's error code when it won't play the video here (100 removed or private, 101/150 not allowed outside YouTube)
+	const [failed, setFailed] = useState<number | null>(null)
 	const last = useRef<{ playing: boolean; time: number; at: number }>({ playing: false, time: 0, at: Date.now() })
 	const [controls, setControls] = useState<Controls | null>(null)
 	const reportRef = useRef<(p: Playback) => void>(() => {})
@@ -198,6 +231,7 @@ export function SyncedEmbed({
 			} else if (kind === 'youtube') {
 				const info = data.info as { currentTime?: number; playerState?: number } | number | undefined
 				if (data.event === 'onReady' || data.event === 'initialDelivery') setControls(ytControls)
+				if (data.event === 'onError' && typeof info === 'number') setFailed(info)
 				if (data.event === 'infoDelivery' && info && typeof info === 'object') {
 					const before = now()
 					if (typeof info.currentTime === 'number') {
@@ -276,7 +310,11 @@ export function SyncedEmbed({
 				referrerPolicy="strict-origin-when-cross-origin"
 				style={{ width: '100%', height: '100%', border: 0, background: '#000' }}
 			/>
-			{blocked && <JoinOverlay by={sync.state?.by ?? 'Someone'} onJoin={join} />}
+			{failed !== null ? (
+				<Unavailable code={failed} open={open} />
+			) : (
+				blocked && <JoinOverlay by={sync.state?.by ?? 'Someone'} onJoin={join} />
+			)}
 		</div>
 	)
 }
